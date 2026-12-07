@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -e
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: $0 <directory>"
+  exit 1
+fi
+
+target_dir="$1"
+
+mkdir -p "$target_dir"
+cd "$target_dir"
+
+# Create .envrc if it doesn't exist
+if [[ ! -e .envrc ]]; then
+  echo "use flake" > .envrc
+  echo "Created $target_dir/.envrc"
+else
+  echo "Skipping $target_dir/.envrc (already exists)"
+fi
+
+# Create flake.nix if it doesn't exist
+if [[ ! -e flake.nix ]]; then
+  cat > flake.nix <<'EOF'
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  outputs =
+    { nixpkgs, ... }:
+    let
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+    in
+    {
+      devShells.x86_64-linux.default = pkgs.mkShell {
+        packages = [  ];
+      };
+    };
+}
+EOF
+  echo "Created $target_dir/flake.nix"
+else
+  echo "Skipping $target_dir/flake.nix (already exists)"
+fi
