@@ -1,9 +1,11 @@
 # For remote access
 {
-    services.tailscale = {
-        enable = true;
+  services.tailscale = {
+    enable = true;
 
-        # Allow peer connections without relays
-        openFirewall = true;
-    };
+    # Allow peer connections without relays
+    openFirewall = true;
+
+    extraSetFlags = [ "--ssh" ];
+  };
 }
