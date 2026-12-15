@@ -4,6 +4,7 @@
 {
   imports = [
     ../../modules/nixos
+    ../../modules/nixos/tailscale.nix
     # The disk is only chosen (and erased) when installing; afterwards filesystems
     # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
@@ -30,4 +31,6 @@
   # defaults for stateful data (databases, etc.), NOT the package versions.
   # Do not change it after installation.
   system.stateVersion = "26.05";
+
+  
 }
