@@ -5,5 +5,5 @@
 
         # Allow peer connections without relays
         openFirewall = true;
-    }
+    };
 }
