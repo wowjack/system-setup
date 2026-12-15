@@ -3,11 +3,7 @@
 #
 # Language toolchains (Rust, Node, Go, Java, ...) are intentionally absent:
 # declare them per project in a flake devShell and load them with direnv.
-{ pkgs, ... }:
-let
-
-in
-{
+{ pkgs, ... }: {
   home.packages = with pkgs; [
     # Terminal
     btop

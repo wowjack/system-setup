@@ -32,5 +32,4 @@
   # Do not change it after installation.
   system.stateVersion = "26.05";
 
-  
 }
