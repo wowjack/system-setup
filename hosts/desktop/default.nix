@@ -5,6 +5,7 @@
   imports = [
     ../../modules/nixos
     ../../modules/nixos/tailscale.nix
+    ./power.nix
     # The disk is only chosen (and erased) when installing; afterwards filesystems
     # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
