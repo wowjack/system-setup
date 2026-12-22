@@ -86,8 +86,8 @@ so install from a terminal in the live session instead of the graphical
 installer. **This erases the chosen disk.** Back up anything on it first.
 
 Below, `<host>` is the machine's name in this repository (e.g.
-`jack-desktop-1`). To reinstall an existing host, start at step 1. A new
-machine needs a host first.
+`jack-desktop-1`). To reinstall an existing host, go straight to
+[Installing](#installing). A new machine needs a host first.
 
 ### Adding a host
 
@@ -96,8 +96,7 @@ can check it), then push it:
 
 1. Make `hosts/<host>/` with a `default.nix` and a `disko.nix`, copied from
    an existing host (`jack-desktop-1` has the plainest layout). Leave out
-   `hardware-configuration.nix` (it is generated for each machine in step 6
-   below) and the other host's hardware files (power, graphics, firmware).
+   `hardware-configuration.nix` (the installer generates it on each machine) and the other host's hardware files (power, graphics, firmware).
 2. In `hosts/<host>/default.nix`, set `networking.hostName = "<host>";` (it must
    match the directory name; `checks.nixos-eval-<host>` enforces this), pick
    its features in `local` (see
@@ -119,79 +118,47 @@ Until its hardware file exists, the host has no `nixosConfigurations` entry;
 1. Boot the graphical ISO of the host's NixOS release (`hosts` in
    `flake.nix`), connect to the network, and open a terminal. Don't start the
    graphical installer.
-2. Get this repository:
+2. Open the Bitwarden web vault in Firefox and copy the master key from the
+   note "system-setup sops master key" (see [Secrets](#secrets)), then run
+   the installer:
 
    ```sh
-   nix-shell -p git gh   # gh only if the repository is private: run `gh auth login`
-   git clone https://github.com/wowjack/system-setup.git
-   cd system-setup
+   sudo nix --extra-experimental-features "nix-command flakes" \
+     run github:wowjack/system-setup#install -- <host>
    ```
 
-3. Find the disk to install on. Use its stable name from `/dev/disk/by-id/`
-   (e.g. `nvme-Samsung_SSD_990_EVO_Plus_1TB_…`, not one ending in `-partN`):
+   Paste the key when asked (Ctrl+Shift+V, then Enter; it isn't shown), pick
+   the disk from the list, and confirm when disko asks before erasing it.
+3. Reboot into the new system, log in as `user` with your usual password, then
+   commit and push `hosts/<host>/hardware-configuration.nix` from
+   `~/repos/system-setup` (it contains no secrets).
 
-   ```sh
-   lsblk -o NAME,SIZE,MODEL
-   ls -l /dev/disk/by-id/
-   ```
+The installer (`installer/install.sh`) does what used to be done by hand, in
+this order:
 
-4. Partition, format and mount it at `/mnt`. disko asks for confirmation
-   before erasing.
+1. Clones this repository (`--repo <url or path>` and `--branch <name>` pick
+   another) and stops if `hosts/<host>` doesn't exist.
+2. Checks the pasted key against the `age1…` public key in `.sops.yaml` and
+   stops if it doesn't match. A wrong key would leave `user`'s password locked
+   on the new system. Nothing has been touched up to here.
+3. Lists the disks, then partitions, formats and mounts the chosen one at
+   `/mnt` with disko from `hosts/<host>/disko.nix`.
+4. Generates `hosts/<host>/hardware-configuration.nix` for this machine
+   (kernel modules, CPU microcode; `--no-filesystems`, because disko describes
+   them) and `git add`s it. Until that file is tracked, the flake deliberately
+   has no configuration for the host. Reinstalling an existing host replaces
+   its file.
+5. Writes the key to `/mnt/persist/sops/age/keys.txt` (root-only).
+6. Copies the repository to `/mnt/home/user/repos/system-setup`, runs
+   `nixos-install` (root gets no password; you use `sudo` as `user`), and
+   gives `user` its home directory.
 
-   ```sh
-   nix --extra-experimental-features "nix-command flakes" build .#disko
-   sudo ./result/bin/disko --mode destroy,format,mount \
-     --argstr device /dev/disk/by-id/<disk> hosts/<host>/disko.nix
-   rm result
-   ```
-
-5. Put the master key for the secrets on the new system (see
-   [Secrets](#secrets)). Without it, `user`'s password stays locked and you
-   can't log in. Open the Bitwarden web vault in Firefox, copy the key from
-   its note, then:
-
-   ```sh
-   sudo install -d -m 700 /mnt/persist/sops/age
-   sudo sh -c 'umask 077; cat > /mnt/persist/sops/age/keys.txt'
-   ```
-
-   Paste the key (Ctrl+Shift+V), press Enter, then Ctrl+D. Typing the
-   `AGE-SECRET-KEY-1…` line by hand works too. Check it: this must print the
-   `age1…` public key in `.sops.yaml`.
-
-   ```sh
-   sudo cat /mnt/persist/sops/age/keys.txt | nix-shell -p age --run 'age-keygen -y'
-   ```
-
-6. Generate the hardware configuration for this machine (kernel modules, CPU
-   microcode). `--no-filesystems` because disko already describes them. Until
-   this file exists and is tracked by git, the flake deliberately has no
-   configuration for the host. Reinstalling an existing host replaces its file.
-
-   ```sh
-   sudo nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
-     > hosts/<host>/hardware-configuration.nix
-   git add hosts/<host>/hardware-configuration.nix
-   ```
-
-7. Copy the repository into the new system and install it. Root gets no
-   password; you use `sudo` as `user`. The new system can only decrypt its
-   secrets, your password included, if the key from step 5 is right.
-
-   ```sh
-   sudo mkdir -p /mnt/home/user/repos
-   sudo cp -r . /mnt/home/user/repos/system-setup
-   sudo nixos-install --flake /mnt/home/user/repos/system-setup#<host> --no-root-passwd
-   ```
-
-8. Give `user` its home directory (the password comes from the secrets):
-
-   ```sh
-   sudo nixos-enter --root /mnt -c 'chown -R user:users /home/user'
-   ```
-
-9. Reboot into the new system, then commit and push
-   `hosts/<host>/hardware-configuration.nix` (it contains no secrets).
+If it fails after the disk was chosen (e.g. the network drops during
+`nixos-install`), run it again: disko erases and recreates the disk. Its tools
+(disko, git, age, the NixOS install tools) are the versions pinned in
+`flake.lock`. To try changes before pushing them, run it from a checkout with
+`nix run .#install -- <host> --repo "$PWD"`. It installs the committed
+state of the current branch.
 
 ### Finishing checklist
 
@@ -247,7 +214,7 @@ changes them.
 
 ### Putting the master key on a machine
 
-When installing, follow step 5 of [Installing](#installing-on-a-new-machine).
+When installing, the installer puts it there ([Installing](#installing)).
 On an installed machine whose key is missing (deleted, or a reset), while you
 are still logged in:
 

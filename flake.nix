@@ -91,6 +91,12 @@
           ++ hostModules;
         };
 
+      # The installer for a new machine (README.md, "Installing on a new machine").
+      installer = import ./installer {
+        inherit pkgs;
+        inherit (disko.packages.${system}) disko;
+      };
+
       mkHost =
         host: hardwareModule:
         mkNixos hosts.${host} [
@@ -112,10 +118,10 @@
       );
 
       checks.${system} = import ./checks {
-        inherit pkgs self;
+        inherit pkgs self installer;
         hmLib = home-manager.lib.hm;
         diskoLib = disko.lib;
-        # The function the disko CLI evaluates (README.md, "Installing", step 4).
+        # The function the disko CLI evaluates (as the installer runs it).
         diskoCli = import "${disko}/cli.nix";
         sopsModule = sops-nix.nixosModules.sops;
         homeManagerModule = home-manager.nixosModules.home-manager;
@@ -125,8 +131,8 @@
         featureSystems = import ./checks/feature-host.nix { inherit mkNixos; };
       };
 
-      # The disko CLI at the version pinned in flake.lock, for installing (see README.md).
-      packages.${system}.disko = disko.packages.${system}.disko;
+      # `nix run .#install -- <host>` on a new machine's live ISO (see README.md).
+      packages.${system}.install = installer;
 
       formatter.${system} = pkgs.nixfmt-tree;
 

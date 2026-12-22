@@ -40,6 +40,15 @@ decrypted on the machine by sops-nix (README.md, "Secrets").
   in `/etc`.)
 - **The SSH private key has no passphrase.** Any program running as `user`
   can read and use it, as before.
+- **Installing.** The installer (`installer/install.sh`) reads the key
+  without echoing it and checks it against `.sops.yaml` before it touches
+  the disk. The key is held only in a shell variable and passed through pipes
+  fed by `printf` (a shell builtin), so it never appears in a process's
+  arguments or a temporary file. It is written only to
+  `/mnt/persist/sops/age/keys.txt` (0600, in a 0700 directory). Running
+  `nix run github:wowjack/system-setup#install` as root runs this repository's
+  code from GitHub with full control of the live system. That is the same
+  trust as installing the configuration itself.
 - **Editing.** sops writes a temporary plaintext copy while editing; the
   documented commands put it in `/dev/shm` (RAM). The one-time setup put the
   master key in `/dev/shm` too, never on disk.

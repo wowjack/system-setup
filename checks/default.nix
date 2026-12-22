@@ -2,6 +2,7 @@
 {
   pkgs,
   self,
+  installer,
   hmLib,
   diskoLib,
   diskoCli,
@@ -46,7 +47,7 @@ in
 # derivation) without building it. Catches option typos, type errors, and
 # disallowed unfree packages before the host's real hardware-configuration.nix
 # exists. Also instantiates disko's partitioning script for hosts/<host>/disko.nix,
-# both through the NixOS module and exactly as the install command in README.md
+# both through the NixOS module and exactly as the installer (installer/install.sh)
 # builds it with the disko CLI. And checks the hostname matches the directory
 # name, which `nh os switch` relies on to pick the host's configuration.
 lib.mapAttrs' (
@@ -137,9 +138,12 @@ lib.mapAttrs' (
   # utils/factorio-setup-symlinks.sh moves data and links it, and refuses conflicts.
   factorio-symlinks = import ./factorio-symlinks.nix { inherit pkgs; };
 
+  # installer/install.sh refuses bad hosts and wrong master keys before touching a disk.
+  installer = import ./installer.nix { inherit pkgs installer; };
+
   lint =
     let
-      # Written by nixos-generate-config on each machine (README.md, "Installing"):
+      # Written by nixos-generate-config on each machine (by the installer):
       # their formatting and unused arguments are the generator's.
       generated = "hosts/*/hardware-configuration.nix";
     in

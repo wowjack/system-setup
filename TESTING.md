@@ -52,6 +52,7 @@ access, but without the sandbox some builds then fail Nix's purity check
 | `checks.dconf-<system>` | One per system with `local.desktop` (hosts and `all-features`), using that system's packages. `checks/check_dconf.py` loads the GSettings schemas shipped by gsettings-desktop-schemas, GTK 3/4, Mutter and Nautilus. It then confirms every key in `modules/features/desktop/home/gnome.nix` exists, parses to exactly the type the schema expects (e.g. `uint32` vs `int32`), and is within the allowed range or choices. dconf would otherwise ignore such mistakes silently. |
 | `checks.hyprland-config-<system>` | One per system with `local.desktop.hyprland`. Runs that system's `Hyprland --verify-config` on the generated `hyprland.lua`, so a host on a newer release is checked against its own Hyprland version. Catches Lua syntax errors, unknown config keys and invalid dispatcher arguments. |
 | `checks.hyprland-session-services-<system>` | One per system with `local.desktop.hyprland`. Every Home Manager user service started by `hyprland-session.target` is started by nothing else, so none of them can run in GNOME. |
+| `checks.installer` | Runs `installer/install.sh` without root against a throwaway repository whose `.sops.yaml` holds the public half of a throwaway age key. A malformed command line prints the usage; an unknown host, a wrong key, a string that isn't an age key and an empty key are each refused. The right key gets through every check and stops at "must run as root", before any disk is listed, and is never printed. Was shown to fail when the key comparison was disabled. (Where builds run as root, the right-key case is skipped: it would go on to list the disks.) The script is also shellchecked when it is built (`writeShellApplication`). |
 | `checks.factorio-symlinks` | Runs `utils/factorio-setup-symlinks.sh` in a throwaway home directory: the first run moves the game's data to `~/.factorio` and links it back, a second run changes nothing, a reinstalled game gets linked, and data in both places or a symlink to elsewhere stops the script before anything changes. |
 | `checks.lint` | `nixfmt --check`, `statix` (anti-patterns; `statix.toml` disables only the repeated-keys rule), `deadnix` (unused code), `ruff check` + `ruff format --check` on all Python files, and `shellcheck` on all shell scripts. The machine-generated `hosts/*/hardware-configuration.nix` files are excluded from the Nix linters. |
 
@@ -96,6 +97,13 @@ apps bound to it, so that is not a usable "only some apps" mode.
   your profiles, is only known on the machine.
 - **GUI for VPN profiles.** Whether GNOME Settings shows the profiles is not
   tested; `nmcli` is.
+- **The install itself.** `checks.installer` stops before root. Choosing and
+  erasing the disk, generating the hardware file, writing the key and
+  `nixos-install` are only tested by installing. To try it without a real
+  machine, make a VM on a host with `local.virtualisation` (virt-manager): a
+  blank 60 GB disk and the host release's graphical ISO, then run the
+  installer as in README.md, with `--branch <branch>` for unmerged changes.
+  Don't push the hardware file it generates for the VM.
 - **Hardware.** `hardware-configuration.nix` is machine-generated and only
   evaluated once it exists. The disk layout test boots a minimal system, not
   this configuration, on a virtual disk, and only tests `jack-desktop-1`'s
