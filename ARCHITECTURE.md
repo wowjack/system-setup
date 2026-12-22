@@ -54,7 +54,7 @@ flake.nix ── inputs (pinned in flake.lock): per NixOS release a nixpkgs + ho
  │   secrets/ + .sops.yaml ───────────────── sops-encrypted secrets (README.md, "Secrets")
  │
  ├─ checks.x86_64-linux ── checks/ (run by `nix flake check`; see TESTING.md)
- ├─ packages.disko ─────── the disko CLI at the pinned version, used when installing
+ ├─ packages.install ───── installer/: installs a host on a new machine (`nix run .#install`)
  ├─ formatter ──────────── nixfmt-tree (`nix fmt`)
  └─ devShells.default ──── formatter, linters, Nix language server, sops tools (`nix develop` / direnv)
 ```
@@ -164,7 +164,8 @@ rest is one btrfs filesystem split into subvolumes, all mounted with
 | `/swap` | `/swap` | an 8 GB swapfile |
 
 The same file serves the installer and the running system. At install time the
-disko CLI is given the target disk (`--argstr device …`) and creates the layout.
+installer runs the disko CLI with the chosen disk (`--argstr device …`), which
+creates the layout.
 The NixOS configuration imports the file to generate `fileSystems` and
 `swapDevices`. Those refer to partitions by GPT label (`disk-main-ESP`,
 `disk-main-root`), so the configuration doesn't record or depend on which disk
@@ -286,7 +287,29 @@ no optional feature and one with all of them. They validate the dconf
 settings and the Hyprland config and session services of every system that
 has them, with that system's own packages. They also check that every secret
 is encrypted, test the disk layout and the secrets setup in VMs, test the
-Factorio utility script, and lint the repository. See TESTING.md.
+Factorio utility script, test the installer's checks before it touches a disk, and lint the
+repository. See TESTING.md.
+
+### Installer (`installer/`)
+
+`install.sh`, wrapped by `default.nix` with `writeShellApplication` (which
+shellchecks it at build time and puts disko, git, age, lsblk and the NixOS
+install tools, all pinned by `flake.lock`, on its `PATH`). It is
+`packages.install`, run from the live ISO with
+`nix run github:wowjack/system-setup#install -- <host>`; README.md,
+"Installing", lists its steps. It runs in two phases:
+
+1. **Checks, as any user, touching nothing:** clones the repository, finds
+   `hosts/<host>`, and checks the pasted master key against `.sops.yaml`.
+2. **Install, as root:** picks and erases the disk (disko), generates and
+   `git add`s `hosts/<host>/hardware-configuration.nix`, writes the key to
+   `/mnt/persist`, copies the repository to `/mnt/home/user/repos/system-setup`,
+   then runs `nixos-install` from there and gives `user` its home directory.
+
+The repository is cloned rather than taken from the flake's own source because
+the installed system needs a git checkout (`nh os` and committing the new
+hardware file use it). `checks.installer` tests the first phase; the second is
+only tested by installing (TESTING.md).
 
 ### Utilities (`utils/`)
 

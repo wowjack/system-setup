@@ -2,8 +2,8 @@
 # divided into subvolumes. It is used in two ways:
 #
 # - At install time, disko ERASES the chosen disk and creates this layout
-#   (see README.md):
-#     disko --mode destroy,format,mount --argstr device /dev/disk/by-id/<disk> hosts/jack-desktop-1/disko.nix
+#   (the installer, installer/install.sh, runs):
+#     disko --mode destroy,format,mount --argstr device /dev/<disk> hosts/jack-desktop-1/disko.nix
 # - The NixOS configuration (./default.nix) imports it to generate the
 #   filesystem and swap entries. Those refer to partitions by label
 #   (disk-main-ESP, disk-main-root), so the installed system doesn't need to
