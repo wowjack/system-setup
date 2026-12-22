@@ -7,7 +7,7 @@
 # on the generated file.
 { lib, pkgs, ... }:
 let
-  shared = import ./shared.nix { inherit pkgs; };
+  shared = import ../home/shared.nix { inherit pkgs; };
   toLua = lib.generators.toLua { };
 
   # User services below are started by this target, which the Home Manager Hyprland
@@ -102,7 +102,7 @@ in
 
   wayland.windowManager.hyprland = {
     enable = true;
-    # Hyprland and its portal are installed by the NixOS module (modules/nixos/desktop.nix).
+    # Hyprland and its portal are installed by the NixOS module (./default.nix).
     package = null;
     portalPackage = null;
     configType = "lua";
@@ -333,7 +333,7 @@ in
     };
   };
 
-  # Lock screen, based on hyprlock's bundled example. PAM is set up in modules/nixos/desktop.nix.
+  # Lock screen, based on hyprlock's bundled example. PAM is set up in ./default.nix.
   programs.hyprlock = {
     enable = true;
     settings = {

@@ -1,7 +1,7 @@
 # Services for the btrfs disk layout in hosts/<host>/disko.nix.
 {
-  # Compressed swap in RAM (up to half of it). Used before the 8 GB swapfile,
-  # which only takes overflow.
+  # Compressed swap in RAM (up to half of it). Used before the host's disk swap
+  # (swapfile or partition, hosts/<host>/disko.nix), which only takes overflow.
   zramSwap.enable = true;
 
   # Monthly read of all data, verifying checksums to detect silent corruption.

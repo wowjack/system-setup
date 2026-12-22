@@ -3,7 +3,7 @@
 #
 # - At install time, disko ERASES the chosen disk and creates this layout
 #   (see README.md):
-#     disko --mode destroy,format,mount --argstr device /dev/disk/by-id/<disk> hosts/desktop/disko.nix
+#     disko --mode destroy,format,mount --argstr device /dev/disk/by-id/<disk> hosts/jack-desktop-1/disko.nix
 # - The NixOS configuration (./default.nix) imports it to generate the
 #   filesystem and swap entries. Those refer to partitions by label
 #   (disk-main-ESP, disk-main-root), so the installed system doesn't need to
@@ -53,7 +53,7 @@ in
                 mountpoint = "/home";
                 inherit mountOptions;
               };
-              # Where snapper keeps /home's snapshots (modules/nixos/storage.nix).
+              # Where snapper keeps /home's snapshots (modules/core/storage.nix).
               "/home/.snapshots" = { };
               # The Nix store: rebuilt-from-config software, must never be wiped.
               "/nix" = {
@@ -71,7 +71,7 @@ in
                 mountpoint = "/var/log";
                 inherit mountOptions;
               };
-              # Overflow swap behind zram (modules/nixos/storage.nix).
+              # Overflow swap behind zram (modules/core/storage.nix).
               "/swap" = {
                 mountpoint = "/swap";
                 swap.swapfile.size = "8G";

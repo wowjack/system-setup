@@ -1,4 +1,4 @@
-# VM test of the secrets setup (modules/nixos/secrets.nix, users.nix,
+# VM test of the secrets setup (modules/core/secrets.nix, users.nix,
 # wireguard/, home/ssh.nix) with throwaway secrets made at build time, so no
 # test key or test secret is stored in the repository. A second VM plays the
 # VPN provider's WireGuard server, so the tunnel carries real traffic. Needs KVM.
@@ -71,22 +71,20 @@ pkgs.testers.runNixOSTest {
       imports = [
         sopsModule
         homeManagerModule
-        ../modules/nixos/secrets.nix
-        ../modules/nixos/wireguard
-        ../modules/nixos/users.nix
+        ../modules/core/secrets.nix
+        ../modules/core/wireguard
+        ../modules/core/users.nix
+        ../modules/core/networking.nix
       ];
 
-      networking.networkmanager.enable = true;
       # The gateway to the "internet", where the VPN server is (see nodes.server).
       networking.defaultGateway = {
         address = "192.168.1.2";
         interface = "eth1";
       };
-      # users.nix adds `user` to this group, which virtualisation.nix creates.
-      users.groups.libvirtd = { };
       # Only the part of the Home Manager config under test.
       home-manager.users.user = lib.mkForce {
-        imports = [ ../home/ssh.nix ];
+        imports = [ ../modules/core/home/ssh.nix ];
         home.stateVersion = "26.05";
       };
 

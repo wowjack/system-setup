@@ -9,13 +9,25 @@
   homeManagerModule,
   # Every host's full system, evaluated against ./stub-hardware.nix: { <host> = nixosSystem; }.
   systems,
+  # Stand-in hosts with no optional feature and with all of them (./feature-host.nix).
+  featureSystems,
 }:
 let
   inherit (pkgs) lib;
-  # The desktop and Home Manager checks below test the configuration the desktop
-  # host uses (modules/nixos, home/).
-  nixos = systems.desktop;
-  home = nixos.config.home-manager.users.user;
+
+  # The real hosts and the stand-ins.
+  allSystems = systems // featureSystems;
+  homeOf = system: system.config.home-manager.users.user;
+
+  # One check named "<prefix>-<system name>" for each system where `enabled system`.
+  # Each is built with that system's own packages (its NixOS release).
+  perSystem =
+    prefix: enabled: mkCheck:
+    lib.mapAttrs' (name: system: lib.nameValuePair "${prefix}-${name}" (mkCheck system)) (
+      lib.filterAttrs (_: enabled) allSystems
+    );
+  withDesktop = system: system.config.local.desktop.enable;
+  withHyprland = system: system.config.local.desktop.hyprland.enable;
 
   # A derivation that fails with `message` unless `ok`.
   assertCheck =
@@ -58,6 +70,56 @@ lib.mapAttrs' (
     )
   )
 ) systems
+# The same for the stand-in hosts (without disk layout or hostname: they have none).
+// lib.mapAttrs' (
+  name: system:
+  lib.nameValuePair "nixos-eval-${name}" (
+    builtins.deepSeq system.config.system.build.toplevel.drvPath (
+      pkgs.runCommand "nixos-eval-${name}" { } "touch $out"
+    )
+  )
+) featureSystems
+# Every dconf key exists and has the type its GSettings schema expects.
+// perSystem "dconf" withDesktop (
+  system:
+  import ./dconf.nix {
+    inherit (system) pkgs;
+    inherit hmLib;
+    inherit ((homeOf system).dconf) settings;
+  }
+)
+# The generated hyprland.lua loads without errors, in the system's Hyprland version.
+// perSystem "hyprland-config" withHyprland (
+  system:
+  system.pkgs.runCommand "check-hyprland-config" { nativeBuildInputs = [ system.pkgs.hyprland ]; } ''
+    export HOME="$TMPDIR" XDG_RUNTIME_DIR="$TMPDIR/runtime"
+    mkdir -m 700 "$XDG_RUNTIME_DIR"
+    args=()
+    # Hyprland refuses to start as root. Nix builds run as root when Nix has no
+    # build users (single-user Nix, e.g. inside a container).
+    if [ "$(id -u)" -eq 0 ]; then args+=(--i-am-really-stupid); fi
+    Hyprland --verify-config --config ${
+      (homeOf system).xdg.configFile."hypr/hyprland.lua".source
+    } "''${args[@]}"
+    touch $out
+  ''
+)
+# Hyprland's helpers (bar, idle/lock, notifications, ...) never start in GNOME:
+# every user service started by hyprland-session.target is started by nothing else.
+// perSystem "hyprland-session-services" withHyprland (
+  system:
+  let
+    target = "hyprland-session.target";
+    helpers = lib.filterAttrs (
+      _: service: builtins.elem target (service.Install.WantedBy or [ ])
+    ) (homeOf system).systemd.user.services;
+    shared = lib.attrNames (
+      lib.filterAttrs (_: service: service.Install.WantedBy != [ target ]) helpers
+    );
+  in
+  assertCheck "hyprland-session-services" (helpers != { } && shared == [ ])
+    "Hyprland helpers also wanted by other targets (they would start in GNOME too): ${lib.concatStringsSep ", " shared}"
+)
 // {
   # The disk layout formats, mounts and boots (VM test; needs KVM).
   disko-layout = import ./disko-layout.nix { inherit pkgs diskoLib; };
@@ -66,46 +128,11 @@ lib.mapAttrs' (
   # profiles (VM test; needs KVM).
   secrets = import ./secrets.nix { inherit pkgs sopsModule homeManagerModule; };
 
-  # Every file under secrets/ is sops-encrypted (modules/nixos/secrets.nix).
-  secrets-encrypted = nixos.config.system.build.secretsEncrypted;
+  # Every file under secrets/ is sops-encrypted (modules/core/secrets.nix).
+  secrets-encrypted = featureSystems.minimal.config.system.build.secretsEncrypted;
 
-  # The WireGuard profile converter (modules/nixos/wireguard/nm_profile.py).
+  # The WireGuard profile converter (modules/core/wireguard/nm_profile.py).
   wireguard-profile = import ./wireguard-profile.nix { inherit pkgs; };
-
-  # Every dconf key exists and has the type its GSettings schema expects.
-  dconf = import ./dconf.nix {
-    inherit pkgs hmLib;
-    inherit (home.dconf) settings;
-  };
-
-  # The generated hyprland.lua loads without errors.
-  hyprland-config =
-    pkgs.runCommand "check-hyprland-config" { nativeBuildInputs = [ pkgs.hyprland ]; }
-      ''
-        export HOME="$TMPDIR" XDG_RUNTIME_DIR="$TMPDIR/runtime"
-        mkdir -m 700 "$XDG_RUNTIME_DIR"
-        args=()
-        # Hyprland refuses to start as root. Nix builds run as root when Nix has no
-        # build users (single-user Nix, e.g. inside a container).
-        if [ "$(id -u)" -eq 0 ]; then args+=(--i-am-really-stupid); fi
-        Hyprland --verify-config --config ${home.xdg.configFile."hypr/hyprland.lua".source} "''${args[@]}"
-        touch $out
-      '';
-
-  # Hyprland's helpers (bar, idle/lock, notifications, ...) never start in GNOME:
-  # every user service started by hyprland-session.target is started by nothing else.
-  hyprland-session-services =
-    let
-      target = "hyprland-session.target";
-      helpers = lib.filterAttrs (
-        _: service: builtins.elem target (service.Install.WantedBy or [ ])
-      ) home.systemd.user.services;
-      shared = lib.attrNames (
-        lib.filterAttrs (_: service: service.Install.WantedBy != [ target ]) helpers
-      );
-    in
-    assertCheck "hyprland-session-services" (helpers != { } && shared == [ ])
-      "Hyprland helpers also wanted by other targets (they would start in GNOME too): ${lib.concatStringsSep ", " shared}";
 
   # utils/factorio-setup-symlinks.sh moves data and links it, and refuses conflicts.
   factorio-symlinks = import ./factorio-symlinks.nix { inherit pkgs; };

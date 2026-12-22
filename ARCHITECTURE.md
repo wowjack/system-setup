@@ -1,48 +1,55 @@
 # Architecture
 
 This repository is a Nix flake whose main outputs are NixOS systems, one per
-machine (host): `nixosConfigurations.<host>`, currently only `desktop`. They
-share all modules and differ only in their `hosts/<host>/` directory.
-`nixos-rebuild` evaluates a host into a single immutable system closure in `/nix/store` and activates it. Nothing is installed
+machine (host): `nixosConfigurations.<host>`. Every host gets the same core
+configuration (`modules/core/`); optional features (`modules/features/`) are
+switched on per host with `local.*` options; and each host's own directory
+(`hosts/<host>/`) holds its hardware, its feature choices and the NixOS
+release it runs. `nixos-rebuild` evaluates a host into a single immutable
+system closure in `/nix/store` and activates it. Nothing is installed
 imperatively. Every rebuild produces a new generation, and older generations
 remain bootable until garbage-collected.
 
 ```
-flake.nix ── inputs (pinned in flake.lock): nixpkgs nixos-26.05, home-manager release-26.05,
- │            nix-index-database (prebuilt package index), disko (disk partitioning),
- │            sops-nix (secrets), claude-code (overlay); all follow the same nixpkgs
+flake.nix ── inputs (pinned in flake.lock): per NixOS release a nixpkgs + home-manager pair
+ │            (26.05: nixpkgs, home-manager; 26.11: nixpkgs-26-11, home-manager-26-11),
+ │            nix-index-database, disko, sops-nix, nix-flatpak, claude-code (overlay)
  │
- ├─ nixosConfigurations.<host> = mkNixos <host>, for each host in `hosts` with a hardware file:
+ ├─ releases ── "<release>" = { nixpkgs; home-manager; }
+ ├─ hosts ───── <host> = "<release>"
+ ├─ nixosConfigurations.<host> = mkNixos <release> [ hosts/<host> hardware-configuration.nix ]
+ │   (only for hosts with a hardware file). mkNixos builds, with that release's nixpkgs:
  │   nixosSystem [
- │     home-manager.nixosModules.home-manager
- │     nix-index-database.nixosModules.nix-index
- │     disko.nixosModules.disko
- │     sops-nix.nixosModules.sops
- │     { nixpkgs.overlays = [ claude-code ] }
- │     hosts/<host>/default.nix ─────── machine: hostname, bootloader, locale, stateVersion
- │       ├─ disko.nix ───────────────── disk layout: ESP + btrfs subvolumes
- │       └─ modules/nixos/ ──────────── system (root-owned) configuration
- │            ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, store optimisation, unfree allowlist
- │            ├─ storage.nix           zram swap, btrfs scrub, snapper snapshots of /home
- │            ├─ secrets.nix           sops-nix: master key location, password + SSH key secrets
- │            ├─ wireguard/            VPN profiles from secrets/wireguard → NetworkManager
- │            ├─ desktop.nix           GDM + GNOME + Hyprland, hyprlock PAM, audio, network, bluetooth
- │            ├─ virtualisation.nix    rootless Docker, libvirt, virt-manager
- │            ├─ gaming.nix            Steam
- │            └─ users.nix             user `user`, Home Manager wiring ──┐
- │     hosts/<host>/hardware-configuration.nix (generated on the machine) │
- │   ]                                                                    │
- │                                                                        ▼
- │   home/ ───────────────────────────────────── Home Manager config for `user`
- │     ├─ shell.nix                bash, direnv + nix-direnv
- │     ├─ git.nix                  git identity and defaults
- │     ├─ ssh.nix                  ~/.ssh key pair, linked to decrypted secrets
- │     ├─ packages.nix             user applications and CLI tools
- │     └─ desktop/
- │          ├─ shared.nix          preferences used by both sessions (data, not a module)
- │          ├─ default.nix         monospace font
- │          ├─ gnome.nix           dconf settings
- │          └─ hyprland.nix        Hyprland config + session helpers
+ │     <release's home-manager>.nixosModules.home-manager
+ │     nix-index-database, disko, sops-nix, nix-flatpak modules; claude-code overlay
+ │     modules/ ──────────────────────── every module, on every host
+ │       ├─ core/ ────────────────────── always on
+ │       │    ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, store optimisation
+ │       │    ├─ boot.nix              systemd-boot (10 entries, no editor)
+ │       │    ├─ locale.nix            time zone (overridable), locale
+ │       │    ├─ networking.nix        NetworkManager
+ │       │    ├─ storage.nix           zram swap, btrfs scrub, snapper snapshots of /home
+ │       │    ├─ secrets.nix           sops-nix: master key location, password + SSH key secrets
+ │       │    ├─ wireguard/            VPN profiles from secrets/wireguard → NetworkManager
+ │       │    ├─ tailscale.nix         Tailscale (with Tailscale SSH)
+ │       │    ├─ users.nix             user `user`, Home Manager settings
+ │       │    └─ home/ ─────────────── Home Manager core for `user` (home-manager.sharedModules)
+ │       │         shell.nix (bash, direnv), git.nix, ssh.nix (~/.ssh → secrets),
+ │       │         packages.nix (command-line tools)
+ │       └─ features/ ────────────────── off unless a host sets local.<feature>.enable
+ │            ├─ desktop/              local.desktop: GDM + GNOME, PipeWire, Bluetooth
+ │            │    ├─ home/            base desktop apps, font, GNOME dconf (gnome.nix),
+ │            │    │                   preferences shared by both sessions (shared.nix)
+ │            │    ├─ hyprland/        local.desktop.hyprland: session, hyprlock PAM; home.nix
+ │            │    ├─ apps.nix         local.desktop.apps.<group>: office, research, communication, media
+ │            │    └─ flatpak.nix      local.desktop.flatpak: Flathub apps (services.flatpak.packages)
+ │            ├─ gaming/               local.gaming: Steam
+ │            └─ virtualisation/       local.virtualisation: rootless Docker, libvirt, virt-manager
+ │     hosts/<host>/default.nix ──────── hostname, stateVersion, `local` feature switches
+ │       ├─ disko.nix ───────────────── disk layout: ESP (+ swap) + btrfs subvolumes
+ │       └─ power.nix, graphics.nix, … host hardware settings
+ │     hosts/<host>/hardware-configuration.nix (generated on the machine)
+ │   ]
  │
  │   secrets/ + .sops.yaml ───────────────── sops-encrypted secrets (README.md, "Secrets")
  │
@@ -56,20 +63,24 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs nixos-26.05, home-manage
 
 ### Flake (`flake.nix`, `flake.lock`)
 
-Declares the inputs and wires the modules together. `nixpkgs` and
-`home-manager` follow the same release, and Home Manager uses the system's
-nixpkgs instance (`useGlobalPkgs`), so there is one package set and one unfree
-allowlist. `flake.lock` pins exact revisions. Packages change only when
-`nix flake update` is run and the new lock file is committed.
+Declares the inputs and wires the modules together. Each NixOS release in use
+has a nixpkgs input and a Home Manager input that follows it (`releases`), and
+each host names the release it runs (`hosts`). Home Manager uses the system's
+nixpkgs instance (`useGlobalPkgs`), so a host has one package set and one
+unfree allowlist. The other inputs (disko, sops-nix, nix-index-database,
+nix-flatpak, claude-code) are shared by all releases: their modules and
+overlay apply to the host's own package set. The 26.05 inputs also provide
+the dev shell, formatter and the checks' tooling. `flake.lock` pins exact
+revisions. Packages change only when `nix flake update` is run and the new lock
+file is committed.
 
-`mkNixos <host> <hardware module>` builds a host's system from the shared
-modules, `hosts/<host>/` and a hardware module. `nixosConfigurations.<host>`
-is defined only for hosts in the `hosts` list whose
-`hosts/<host>/hardware-configuration.nix` exists and is tracked by git. That
-file comes from `nixos-generate-config` on the real machine. Without this
-guard, a system could be built against made-up disks. The checks call
-`mkNixos` for every host with `checks/stub-hardware.nix` instead, so a host is
-evaluated before it is installed.
+`mkNixos <release> <modules>` builds a system on a release from every module
+in `modules/` plus the given host modules. `nixosConfigurations.<host>` is
+defined only for hosts in `hosts` whose `hosts/<host>/hardware-configuration.nix`
+exists and is tracked by git. That file comes from `nixos-generate-config` on
+the real machine. Without this guard, a system could be built against made-up
+disks. The checks build every host with `checks/stub-hardware.nix` instead,
+so a host is evaluated before it is installed.
 
 ### Hosts (`hosts/<host>/`)
 
@@ -77,22 +88,67 @@ Settings that belong to one particular machine. Each host directory has:
 
 | File | Contents |
 | --- | --- |
-| `default.nix` | hostname, bootloader, timezone, locale, `system.stateVersion`; imports `modules/nixos` and `disko.nix` |
+| `default.nix` | hostname, `system.stateVersion`, the `local` feature switches, imports of the files below |
 | `disko.nix` | the disk layout (below) |
 | `hardware-configuration.nix` | generated on the machine with `--no-filesystems`, because disko defines the filesystems; not linted |
+| other files | hardware settings only this machine needs (power, graphics, firmware) |
 
 `networking.hostName` must equal the directory name (and the name in `hosts`):
 `nh os switch` picks the configuration by the running machine's hostname.
-`checks.nixos-eval-<host>` enforces it. Adding a host is described in
-README.md, "Adding a host".
+`checks.nixos-eval-<host>` enforces it. Home Manager's `home.stateVersion` is
+the host's `system.stateVersion` (`modules/core/home/default.nix`), since both
+are installed together. Adding a host is described in README.md, "Adding a
+host".
 
-| Host | Notes |
-| --- | --- |
-| `desktop` | the workstation; its disk layout is the one tested by `checks.disko-layout` |
+| Host | Release | Features | Notes |
+| --- | --- | --- | --- |
+| `jack-desktop-1` | 26.05 | desktop (+ Hyprland, all app groups), gaming, virtualisation | AMD; never sleeps, so it stays reachable over Tailscale; its disk layout is the one tested by `checks.disko-layout` |
+| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition; Zotero from Flathub; not installed yet |
 
-### Disk layout (`hosts/<host>/disko.nix`, `modules/nixos/storage.nix`)
+### Core and features (`modules/`)
 
-Described here for `desktop`; a new host starts from a copy of it.
+`modules/default.nix` imports everything, and the flake adds it to every
+system, so hosts never import modules. `modules/core/` is configuration every
+host gets, a headless server included. Each feature in `modules/features/`
+declares `local.<feature>.enable` (off by default) and wraps all of its
+configuration in `lib.mkIf`:
+
+```nix
+{ config, lib, ... }:
+{
+  options.local.gaming.enable = lib.mkEnableOption "Steam";
+  config = lib.mkIf config.local.gaming.enable {
+    programs.steam.enable = true;
+    nixpkgs.config.allowUnfreePackages = [ "steam" "steam-unwrapped" ];
+    # home-manager.sharedModules = [ ./home.nix ];  # the feature's Home Manager half, if any
+  };
+}
+```
+
+- A feature's system and Home Manager parts live together and are switched by
+  the same option: the system module adds the Home Manager module to
+  `home-manager.sharedModules` only when enabled. Home Manager modules
+  themselves therefore contain no conditions. The core does the same with
+  `modules/core/home`.
+- Sub-features (`local.desktop.hyprland`, `local.desktop.apps.<group>`,
+  `local.desktop.flatpak`) assert that `local.desktop` is on, so an impossible
+  combination fails evaluation instead of being silently ignored.
+- Unfree packages are allowed by name next to the code that installs them
+  (`nixpkgs.config.allowUnfreePackages`, which NixOS merges across modules).
+- App groups are entries in `groups` in `modules/features/desktop/apps.nix`;
+  each entry becomes an option.
+
+Adding a feature: create `modules/features/<name>/default.nix` following the
+pattern above, import it in `modules/default.nix`, switch it on in
+`checks/feature-host.nix` (the all-features stand-in host), and document it in
+README.md, "Choosing features for a host".
+
+### Disk layout (`hosts/<host>/disko.nix`, `modules/core/storage.nix`)
+
+Described here for `jack-desktop-1`; a new host starts from a copy of it.
+`jack-laptop-xps15` differs only in its swap: a 20 GB swap partition before the
+btrfs partition (large enough to hibernate to, and its resume device) instead
+of the `/swap` subvolume.
 
 One GPT disk. A 1 GB EFI system partition holds `/boot` (systemd-boot). The
 rest is one btrfs filesystem split into subvolumes, all mounted with
@@ -115,7 +171,7 @@ The NixOS configuration imports the file to generate `fileSystems` and
 was chosen.
 
 `storage.nix` adds zram swap (compressed RAM, up to half of it, used before the
-swapfile), a monthly `btrfs scrub`, and snapper's timeline for `/home`: the
+disk swap), a monthly `btrfs scrub`, and snapper's timeline for `/home`: the
 last 6 hourly snapshots and daily ones kept 7 days. Hourly snapshots are few
 because `/home` holds large, often rewritten data (Steam games, Docker images,
 downloads) on the same disk as `/` and `/nix`, and every snapshot pins the old
@@ -147,7 +203,7 @@ the master key is in `/persist`.
 Before switching, list what currently lives on `/` (for example with
 `btrfs subvolume find-new`) to check nothing needed is missed.
 
-### Secrets (`secrets/`, `.sops.yaml`, `modules/nixos/secrets.nix`, `modules/nixos/wireguard/`, `home/ssh.nix`)
+### Secrets (`secrets/`, `.sops.yaml`, `modules/core/secrets.nix`, `modules/core/wireguard/`, `modules/core/home/ssh.nix`)
 
 Secrets are committed encrypted with sops, to one age public key
 (`.sops.yaml`). The matching private key, the master key, lives in the
@@ -185,28 +241,25 @@ sops-nix decrypts them during activation, on boot and on every switch:
 Activation runs before ordinary filesystems are mounted, so `/persist` is
 mounted in the initrd (`neededForBoot`).
 
-### System modules (`modules/nixos/`)
-
-Root-owned configuration, one file per concern. These are things that need
-system integration: services, PAM, groups, udev rules, 32-bit graphics drivers.
-Plain user applications go in `home/` instead.
-
-### Home Manager (`home/`)
+### Home Manager (`modules/core/home/`, the features' Home Manager modules)
 
 Everything that belongs to the user: applications, shell, git, desktop
-settings. It runs as part of every system switch (the
-`home-manager-user.service` unit). Packages go to `/etc/profiles/per-user/user`.
-Dotfiles are symlinks into the store, and dconf values are loaded with
-`dconf load`. Removing an entry removes the file, package or dconf key on the
-next switch.
+settings. Whether something is system or user configuration decides which
+kind of module it goes in: things that need system integration (services, PAM,
+groups, udev rules, 32-bit graphics drivers) are NixOS options; plain
+applications and dotfiles are Home Manager. Home Manager runs as part of every
+system switch (the `home-manager-user.service` unit). Packages go to
+`/etc/profiles/per-user/user`. Dotfiles are symlinks into the store, and dconf
+values are loaded with `dconf load`. Removing an entry, or switching a feature
+off, removes the file, package or dconf key on the next switch.
 
-### Desktop sessions (`modules/nixos/desktop.nix`, `home/desktop/`)
+### Desktop sessions (`modules/features/desktop/`)
 
-GDM lists two Wayland sessions that share the same apps, dconf database,
+With `local.desktop.hyprland` on, GDM lists two Wayland sessions that share the same apps, dconf database,
 GNOME keyring (unlocked by GDM's PAM stack) and PipeWire:
 
-- **GNOME**: the stock session, customised only through dconf (`gnome.nix`).
-- **Hyprland**: `hyprland.nix` generates `~/.config/hypr/hyprland.lua`
+- **GNOME**: the stock session, customised only through dconf (`home/gnome.nix`).
+- **Hyprland**: `hyprland/home.nix` generates `~/.config/hypr/hyprland.lua`
   (Hyprland 0.55's Lua config) with GNOME-like keybindings. GNOME Shell
   provides some things itself that Hyprland needs as separate programs: a bar
   (waybar), a launcher (fuzzel), notifications (mako), the wallpaper (swaybg),
@@ -219,7 +272,7 @@ GNOME keyring (unlocked by GDM's PAM stack) and PipeWire:
   D-Bus-activated `services.mako` are deliberately not used.
 
 Preferences both sessions should agree on are defined once in
-`home/desktop/shared.nix`: the wallpaper (fetched by URL with a pinned hash),
+`home/shared.nix`: the wallpaper (fetched by URL with a pinned hash),
 the monospace font, keyboard repeat, mouse acceleration and touchpad. They are
 then translated into each session's format (for example, GNOME's key-repeat
 interval in ms becomes Hyprland's repeat rate per second).
@@ -228,10 +281,12 @@ interval in ms becomes Hyprland's repeat rate per second).
 
 Derivations that `nix flake check` builds. They evaluate every host against
 `checks/stub-hardware.nix` (and build each partitioning script the way the
-disko CLI does), validate the dconf settings and the Hyprland config and
-session services, check that every secret is encrypted, test the disk layout
-and the secrets setup in VMs, test the Factorio utility script, and lint the
-repository. See TESTING.md.
+disko CLI does), and two stand-in hosts (`checks/feature-host.nix`): one with
+no optional feature and one with all of them. They validate the dconf
+settings and the Hyprland config and session services of every system that
+has them, with that system's own packages. They also check that every secret
+is encrypted, test the disk layout and the secrets setup in VMs, test the
+Factorio utility script, and lint the repository. See TESTING.md.
 
 ### Utilities (`utils/`)
 
@@ -243,8 +298,19 @@ configuration uses them; `checks.lint` shellchecks them, and
 
 - **Flakes + Home Manager as a NixOS module.** One command rebuilds system and
   user together, and both roll back together.
-- **nixpkgs instead of Flatpak.** Apps are pinned by `flake.lock` and covered by
-  rollbacks. The cost is Flatpak's sandbox (see SECURITY.md).
+- **Features as options, not imports.** Every module is always imported and
+  hosts only flip `local.*` switches. A host file reads as a list of what the
+  machine has, a feature can't be half-imported (system part without its Home
+  Manager part), and the checks can evaluate every feature on a stand-in host
+  even when no real host uses it.
+- **A NixOS release per host.** A new machine can be installed with the current
+  release while an existing one keeps its own until it is upgraded (change its
+  entry in `hosts`). Releases no host uses any more should be removed from the
+  inputs.
+- **nixpkgs first, Flatpak as the exception.** Apps from nixpkgs are pinned by
+  `flake.lock` and covered by rollbacks. The cost is Flatpak's sandbox (see
+  SECURITY.md). Flatpak (`local.desktop.flatpak`) is only for apps nixpkgs
+  can't provide safely on a host's release.
 - **No global language toolchains.** Each project declares its tools in a
   devShell, and direnv + nix-direnv load it per directory. That keeps toolchain
   versions per project and out of the global environment.

@@ -12,8 +12,7 @@
     hashedPasswordFile = config.sops.secrets.user_password_hash.path;
     extraGroups = [
       "wheel" # sudo
-      "networkmanager" # manage network connections without a password prompt
-      "libvirtd" # manage system VMs with virt-manager
+      "networkmanager" # manage network connections without a password prompt (networking.nix)
     ];
   };
 
@@ -25,6 +24,8 @@
     # If a file Home Manager wants to manage already exists, move it aside
     # (e.g. ~/.bashrc -> ~/.bashrc.hm-backup) instead of failing the switch.
     backupFileExtension = "hm-backup";
-    users.user = import ../../home;
+    # Its configuration is the modules in home-manager.sharedModules: ./home
+    # (core/default.nix) plus those of each enabled feature.
+    users.user = { };
   };
 }
