@@ -4,14 +4,16 @@
 {
   imports = [
     ../../modules/nixos
-    ../../modules/nixos/tailscale.nix
+    ../../modules/nixos/profiles/desktop-environment.nix
+    ../../modules/nixos/profiles/gaming.nix
+    ../../modules/nixos/profiles/virtualization.nix
     ./power.nix
     # The disk is only chosen (and erased) when installing; afterwards filesystems
     # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
   ];
 
-  networking.hostName = "desktop";
+  networking.hostName = "jack-desktop-1";
 
   boot.loader = {
     systemd-boot = {
@@ -32,5 +34,7 @@
   # defaults for stateful data (databases, etc.), NOT the package versions.
   # Do not change it after installation.
   system.stateVersion = "26.05";
+
+  home-manager.users.user.home.packages = [ pkgs.amdgpu_top ];
 
 }

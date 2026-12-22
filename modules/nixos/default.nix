@@ -4,10 +4,8 @@
     ./nix.nix
     ./storage.nix
     ./secrets.nix
-    ./desktop.nix
     ./wireguard
-    ./virtualisation.nix
-    ./gaming.nix
     ./users.nix
+    ./tailscale.nix
   ];
 }
