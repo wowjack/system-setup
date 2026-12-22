@@ -63,6 +63,43 @@
         "type": "github"
       }
     },
+    "home-manager-26-11": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-26-11"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797704460,
+        "narHash": "sha256-vJwVuPSAgaguvZVio39P/dAYZvXuGq5iHJxAwUh1TF8=",
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "rev": "9119e111003c5f7bacaf5c51e554f93d8c32f1f1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "release-26.11",
+        "repo": "home-manager",
+        "type": "github"
+      }
+    },
+    "nix-flatpak": {
+      "locked": {
+        "lastModified": 1790428548,
+        "narHash": "sha256-OsZ/I7v3ArCrk0XOUvkiU1dFtGtE1qZTHRGjvBXIKUU=",
+        "owner": "gmodena",
+        "repo": "nix-flatpak",
+        "rev": "f1f045fc8b35ff59f88982c1752d3f3a42ca6a61",
+        "type": "github"
+      },
+      "original": {
+        "owner": "gmodena",
+        "ref": "latest",
+        "repo": "nix-flatpak",
+        "type": "github"
+      }
+    },
     "nix-index-database": {
       "inputs": {
         "nixpkgs": [
@@ -99,13 +136,32 @@
         "type": "github"
       }
     },
+    "nixpkgs-26-11": {
+      "locked": {
+        "lastModified": 1797808816,
+        "narHash": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "claude-code": "claude-code",
         "disko": "disko",
         "home-manager": "home-manager",
+        "home-manager-26-11": "home-manager-26-11",
+        "nix-flatpak": "nix-flatpak",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-26-11": "nixpkgs-26-11",
         "sops-nix": "sops-nix"
       }
     },

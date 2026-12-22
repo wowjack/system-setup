@@ -1,37 +1,41 @@
+# Settings specific to this machine (Dell XPS 15). Everything in modules/core
+# applies to it automatically; `local` below picks the optional features
+# (modules/features). The disk layout is in ./disko.nix; other hardware (kernel
+# modules, CPU microcode) is in ./hardware-configuration.nix, generated on the
+# machine itself. Its NixOS release is chosen in `hosts` in flake.nix.
 {
   imports = [
-    ../../modules/nixos
-    ../../modules/nixos/profiles/desktop-environment.nix
-    ../../modules/nixos/profiles/gaming.nix
-    ../../modules/nixos/profiles/virtualization.nix
-
     ./power.nix
     ./firmware.nix
     ./graphics.nix
-    
+    # The disk is only chosen (and erased) when installing; afterwards filesystems
+    # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
   ];
 
   networking.hostName = "jack-laptop-xps15";
 
-  boot.loader = {
-    systemd-boot = {
+  local = {
+    desktop = {
       enable = true;
-      # Keep /boot from filling up with old generations.
-      configurationLimit = 10;
-      # No editing of kernel parameters from the boot menu: `init=/bin/sh` there
-      # would give a root shell without a password (SECURITY.md, "Disk").
-      editor = false;
+      hyprland.enable = true;
+      apps = {
+        office.enable = true;
+        communication.enable = true;
+        media.enable = true;
+      };
+      flatpak.enable = true;
     };
-    efi.canTouchEfiVariables = true;
+    gaming.enable = true;
+    virtualisation.enable = true;
   };
 
-  time.timeZone = "America/Denver";
-  i18n.defaultLocale = "en_US.UTF-8";
+  # Zotero from Flathub: on NixOS 26.11 the nixpkgs package (the `research` app
+  # group) bundles an end-of-life, insecure Firefox ESR.
+  services.flatpak.packages = [ "org.zotero.Zotero" ];
 
   # The NixOS release this machine was first installed with. It controls the
   # defaults for stateful data (databases, etc.), NOT the package versions.
-  # Do not change it after installation.
+  # Do not change it after installation. Home Manager uses the same value.
   system.stateVersion = "26.11";
-
 }

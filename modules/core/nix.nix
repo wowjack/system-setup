@@ -1,6 +1,5 @@
 # Nix itself and its tooling
-# flakes, nh, comma, store hygiene, and which proprietary packages are allowed.
-{ lib, ... }:
+# flakes, nh, comma, store hygiene, and the proprietary packages it installs.
 {
   nix = {
     settings.experimental-features = [
@@ -38,20 +37,10 @@
   # print which packages provide it, and adds `nix-locate`.
   programs.nix-index-database.comma.enable = true;
 
-  # Proprietary packages must be listed explicitly, so the config documents every one installed.
-  nixpkgs.config.allowUnfreePredicate =
-    pkg:
-    builtins.elem (lib.getName pkg) [
-      "code" # VS Code's FHS wrapper (vscode.fhs)
-      "discord"
-      "obsidian"
-      "slack"
-      "steam"
-      "steam-unwrapped"
-      "vscode"
-      "zoom"
-      "claude-code"
-    ];
+  # Proprietary packages must be allowed by name, so the configuration documents
+  # every one installed. Each module lists the ones it installs in
+  # `nixpkgs.config.allowUnfreePackages` (the lists are merged).
+  nixpkgs.config.allowUnfreePackages = [ "claude-code" ];
 
   nixpkgs.config.permittedInsecurePackages = [
 

@@ -1,10 +1,50 @@
-Dotfiles and stuff for my machines: NixOS 26.05 for the system and
-Home Manager for my user. Each machine (host) has a directory under `hosts/`
-and is listed in `hosts` in `flake.nix`; everything else is shared.
+Dotfiles and stuff for my machines: NixOS for the system and Home Manager
+for my user. Each machine (host) has a directory under `hosts/` and is listed,
+with the NixOS release it runs, in `hosts` in `flake.nix`. Every host gets the
+core configuration (`modules/core/`) and picks optional features
+(`modules/features/`) in its `hosts/<host>/default.nix`.
 
-| Host | Machine |
-| --- | --- |
-| `desktop` | my desktop workstation |
+| Host | Machine | NixOS |
+| --- | --- | --- |
+| `jack-desktop-1` | my desktop workstation | 26.05 |
+| `jack-laptop-xps15` | Dell XPS 15 laptop (not installed yet) | 26.11 |
+
+## Choosing features for a host
+
+Everything in `modules/core/` applies to every host: Nix tooling, boot loader,
+locale, NetworkManager, storage services, secrets and VPN profiles, Tailscale,
+the user account, and the user's shell, git, SSH keys and command-line tools.
+A host switches on the rest in the `local` block of its
+`hosts/<host>/default.nix`; all are off unless set:
+
+```nix
+local = {
+  desktop = {
+    enable = true;            # GDM + GNOME, audio, Bluetooth, Firefox, VS Code, Bitwarden
+    hyprland.enable = true;   # Hyprland session next to GNOME
+    apps = {
+      office.enable = true;         # Obsidian, LibreOffice, TeX Live, Okular
+      research.enable = true;       # Zotero
+      communication.enable = true;  # Discord, Slack, Zoom
+      media.enable = true;          # VLC, OBS Studio, EasyEffects, qBittorrent
+    };
+    flatpak.enable = true;    # Flathub apps listed in services.flatpak.packages
+  };
+  gaming.enable = true;           # Steam
+  virtualisation.enable = true;   # rootless Docker, libvirt/QEMU, virt-manager
+};
+```
+
+A headless server sets none of them. Everything under `desktop` needs
+`desktop.enable`; evaluation fails otherwise. Switching a feature off removes
+both its system and its user configuration on the next switch. To add a
+feature, see "Core and features" in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Flatpak apps are for what nixpkgs can't provide safely; list them by Flathub
+ID: `services.flatpak.packages = [ "org.zotero.Zotero" ];`. They are installed
+(and ones removed from the list uninstalled) on the next switch and updated
+weekly. They are not pinned by `flake.lock` and not rolled back (SECURITY.md,
+"Flatpak").
 
 ## Everyday commands
 
@@ -19,6 +59,7 @@ for the first switch after a host is renamed.
 | Apply until next reboot only (try something out)            | `nh os test`                                                                                      |
 | Build without applying                                      | `nh os build`                                                                                     |
 | Update all packages                                         | `nix flake update`, then `nh os switch`, then commit `flake.lock`                                 |
+| Upgrade a host to a newer NixOS release                     | add the release's inputs and `releases` entry if missing, change the host's entry in `hosts` (`flake.nix`); keep its `stateVersion` |
 | Undo the last switch                                        | `nh os rollback` (or pick an older entry in the boot menu)                                        |
 | Run a program without installing it                         | `, <command>`                                                                                     |
 | Find which package has a command or file                    | type the command, or `nix-locate bin/<command>`                                                   |
@@ -28,7 +69,7 @@ for the first switch after a host is renamed.
 | Change a secret (password, SSH key, VPN profile)            | see [Secrets](#secrets)                                                                           |
 | Free disk space now                                         | `nh clean all --keep-since 14d --keep 5 --keep-one` (also runs weekly)                            |
 | Run all checks                                              | `nix flake check`                                                                                 |
-| Build one check (e.g. evaluate one host)                    | `nix build .#checks.x86_64-linux.<check>`, e.g. `nixos-eval-desktop`                              |
+| Build one check (e.g. evaluate one host)                    | `nix build .#checks.x86_64-linux.<check>`, e.g. `nixos-eval-jack-desktop-1`                       |
 | Format the Nix files                                        | `nix fmt`                                                                                         |
 | Development shell (formatter, linters, Nix language server, sops) | `nix develop`, or `direnv allow` once                                                        |
 
@@ -44,23 +85,30 @@ The disk layout (btrfs subvolumes, swapfile) is created by
 so install from a terminal in the live session instead of the graphical
 installer. **This erases the chosen disk.** Back up anything on it first.
 
-Below, `<host>` is the machine's name in this repository (e.g. `desktop`). To
-reinstall an existing host, start at step 1. A new machine needs a host first.
+Below, `<host>` is the machine's name in this repository (e.g.
+`jack-desktop-1`). To reinstall an existing host, start at step 1. A new
+machine needs a host first.
 
 ### Adding a host
 
 Do this on a machine that already runs this configuration (so `nix flake check`
 can check it), then push it:
 
-1. Copy an existing host: `cp -r hosts/desktop hosts/<host>`, then
-   `rm hosts/<host>/hardware-configuration.nix` (it is generated for each
-   machine in step 6 below).
+1. Make `hosts/<host>/` with a `default.nix` and a `disko.nix`, copied from
+   an existing host (`jack-desktop-1` has the plainest layout). Leave out
+   `hardware-configuration.nix` (it is generated for each machine in step 6
+   below) and the other host's hardware files (power, graphics, firmware).
 2. In `hosts/<host>/default.nix`, set `networking.hostName = "<host>";` (it must
-   match the directory name; `checks.nixos-eval-<host>` enforces this) and
-   adjust the timezone. Set `system.stateVersion` to the NixOS release you
-   install with. Adjust `hosts/<host>/disko.nix` if the machine needs a
-   different disk layout (e.g. swapfile size).
-3. Add `"<host>"` to `hosts` in `flake.nix`.
+   match the directory name; `checks.nixos-eval-<host>` enforces this), pick
+   its features in `local` (see
+   [Choosing features for a host](#choosing-features-for-a-host)), and set
+   `time.timeZone` if it isn't in America/Denver. Set `system.stateVersion` to
+   the NixOS release you install with. Adjust `hosts/<host>/disko.nix` if the
+   machine needs a different disk layout (e.g. swapfile size, or a swap
+   partition for hibernation as on `jack-laptop-xps15`).
+3. Add `<host> = "<release>";` to `hosts` in `flake.nix`. A release not yet in
+   `releases` needs its `nixpkgs-<yy>-<mm>` and `home-manager-<yy>-<mm>` inputs
+   (`nix flake lock` then adds them to `flake.lock`) and an entry in `releases`.
 4. `git add hosts/<host>`, run `nix flake check`, commit and push.
 
 Until its hardware file exists, the host has no `nixosConfigurations` entry;
@@ -68,8 +116,9 @@ Until its hardware file exists, the host has no `nixosConfigurations` entry;
 
 ### Installing
 
-1. Boot the NixOS 26.05 graphical ISO, connect to the network, and open a
-   terminal. Don't start the graphical installer.
+1. Boot the graphical ISO of the host's NixOS release (`hosts` in
+   `flake.nix`), connect to the network, and open a terminal. Don't start the
+   graphical installer.
 2. Get this repository:
 
    ```sh
@@ -278,17 +327,28 @@ direnv allow   # trust this .envrc; repeat after you edit it
 
 | Area           | Where                              | Contents                                                                                                                                              |
 | -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nix tooling    | `modules/nixos/nix.nix`            | nh, comma, nix-index (command-not-found, `nix-locate`)                                                                                                |
-| Secrets        | `modules/nixos/secrets.nix`, `modules/nixos/wireguard/`, `home/ssh.nix` | sops-nix: login password, SSH key pair, WireGuard VPN profiles (see [Secrets](#secrets))                               |
-| Storage        | `hosts/<host>/disko.nix`, `modules/nixos/storage.nix` | btrfs subvolumes (zstd compression, noatime), zram + 8 GB swapfile, monthly scrub, hourly/daily snapper snapshots of /home |
-| Desktop        | `modules/nixos/desktop.nix`        | GDM, GNOME, Hyprland, NetworkManager, Bluetooth, PipeWire                                                                                             |
-| Gaming         | `modules/nixos/gaming.nix`         | Steam                                                                                                                                                 |
-| Virtualisation | `modules/nixos/virtualisation.nix` | rootless Docker, libvirt/QEMU/KVM, virt-manager                                                                                                       |
-| Terminal       | `home/packages.nix`                | btop, curl, wget, tree, tmux, neovim, ffmpeg, Python + ipython                                                                                        |
-| Shell and git  | `home/shell.nix`, `home/git.nix`   | bash, direnv + nix-direnv, git identity                                                                                                               |
-| Applications   | `home/packages.nix`                | VS Code, Obsidian, LibreOffice, TeX Live (medium), Zotero, Okular, Firefox, Discord, Slack, Zoom, qBittorrent, VLC, OBS, Bitwarden, Extension Manager |
-| GNOME settings | `home/desktop/gnome.nix`           | dark style, blue accent, RobotoMono Nerd Font, wallpaper, Nautilus, input                                                                             |
-| Hyprland       | `home/desktop/hyprland.nix`        | see below                                                                                                                                             |
+Every host (`modules/core/`):
+
+| Area | Where | Contents |
+| --- | --- | --- |
+| Nix tooling | `modules/core/nix.nix` | nh, comma, nix-index (command-not-found, `nix-locate`) |
+| Boot, locale, network | `modules/core/boot.nix`, `locale.nix`, `networking.nix`, `tailscale.nix` | systemd-boot, America/Denver + en_US.UTF-8, NetworkManager, Tailscale (with Tailscale SSH) |
+| Secrets | `modules/core/secrets.nix`, `modules/core/wireguard/`, `modules/core/home/ssh.nix` | sops-nix: login password, SSH key pair, WireGuard VPN profiles (see [Secrets](#secrets)) |
+| Storage | `hosts/<host>/disko.nix`, `modules/core/storage.nix` | btrfs subvolumes (zstd compression, noatime), zram + disk swap, monthly scrub, hourly/daily snapper snapshots of /home |
+| Terminal | `modules/core/home/packages.nix` | btop, curl, wget, tree, tmux, neovim, ffmpeg, Python + ipython, Claude Code |
+| Shell and git | `modules/core/home/shell.nix`, `git.nix` | bash, direnv + nix-direnv, git identity |
+
+Optional (`modules/features/`, see [Choosing features for a host](#choosing-features-for-a-host)):
+
+| Area | Where | Contents |
+| --- | --- | --- |
+| Desktop | `desktop/default.nix`, `desktop/home/` | GDM, GNOME, Bluetooth, PipeWire; Firefox, VS Code, Bitwarden, Extension Manager, RobotoMono Nerd Font |
+| GNOME settings | `desktop/home/gnome.nix` | dark style, blue accent, RobotoMono Nerd Font, wallpaper, Nautilus, input |
+| Hyprland | `desktop/hyprland/` | see below |
+| App groups | `desktop/apps.nix` | office: Obsidian, LibreOffice, TeX Live (medium), Okular; research: Zotero; communication: Discord, Slack, Zoom; media: VLC, OBS, EasyEffects, qBittorrent |
+| Flatpak | `desktop/flatpak.nix` | Flatpak + Flathub, weekly app updates; apps per host |
+| Gaming | `gaming/` | Steam |
+| Virtualisation | `virtualisation/` | rootless Docker, libvirt/QEMU/KVM, virt-manager |
 
 ### Hyprland session
 
@@ -313,7 +373,7 @@ Keybindings follow GNOME's defaults where an equivalent exists:
 
 The top bar's network, Bluetooth and volume items open the matching GNOME
 Settings panel. The screen locks after 5 minutes idle and turns off 30 seconds
-later. Customise it all in `home/desktop/hyprland.nix`; Hyprland's Lua API is
+later. Customise it all in `modules/features/desktop/hyprland/home.nix`; Hyprland's Lua API is
 documented at <https://wiki.hypr.land/>.
 
 ## Impermanence (planned)
@@ -343,9 +403,8 @@ Standalone helper scripts that aren't part of the system configuration live in
   launcher as if Super had been tapped (Super+<key> doesn't). It happened in 1
   of 3 runs of a VM test that pressed real keys; the cause wasn't found, and
   the Hyprland session is unfinished for now.
-- VS Code is held at 1.119.0 (`home/packages.nix`). The pinned nixpkgs has
-  1.144.0, which fails to build
-  ([nixpkgs#584492](https://github.com/NixOS/nixpkgs/issues/584492)); upstream
-  has reverted it, but the revert hasn't reached the `nixos-26.05` channel yet.
-  Once `nix flake update` brings it in, the build stops with a reminder to
-  delete the workaround.
+- Zotero from nixpkgs can't be used on NixOS 26.11: it bundles Firefox ESR
+  140, which is past its end of life and refused as insecure. The 26.11 laptop
+  installs it from Flathub instead. When nixpkgs' Zotero moves to a supported
+  Firefox, switch the laptop to `local.desktop.apps.research` and drop the
+  Flatpak.

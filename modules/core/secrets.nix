@@ -36,7 +36,7 @@ in
     age.keyFile = "/persist/sops/age/keys.txt";
 
     secrets = {
-      # Login password hash for `user` (modules/nixos/users.nix).
+      # Login password hash for `user` (modules/core/users.nix).
       user_password_hash.neededForUsers = true;
       # SSH key pair, linked into ~/.ssh by home/ssh.nix. The public key is here
       # too so its comment (user/host name) stays out of the public repository.

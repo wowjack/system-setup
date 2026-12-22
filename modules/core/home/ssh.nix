@@ -1,4 +1,4 @@
-# SSH key pair. Both files are sops secrets (modules/nixos/secrets.nix),
+# SSH key pair. Both files are sops secrets (modules/core/secrets.nix),
 # decrypted into /run/secrets on boot and on every switch; ~/.ssh links to them.
 { config, ... }:
 let

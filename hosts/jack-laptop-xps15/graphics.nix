@@ -6,7 +6,7 @@
   hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
 
   services.xserver.videoDrivers = [ "nvidia" ];
-  # Adds to the shared allowlist in modules/nixos/nix.nix.
+  # Merged with the unfree packages allowed by the modules (modules/core/nix.nix).
   nixpkgs.config.allowUnfreePackages = [
     "nvidia-settings"
     "nvidia-x11"

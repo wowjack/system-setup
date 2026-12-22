@@ -1,4 +1,4 @@
-# modules/nixos/wireguard/nm_profile.py converts a wg-quick file the way
+# modules/core/wireguard/nm_profile.py converts a wg-quick file the way
 # NetworkManager's importer does, with autoconnect off, a stable UUID and
 # exclusive DNS (only where the file has DNS servers), and fails on a file
 # NetworkManager can't import.
@@ -15,7 +15,7 @@ pkgs.runCommand "check-wireguard-profile"
     GI_TYPELIB_PATH = "${pkgs.networkmanager}/lib/girepository-1.0";
   }
   ''
-    convert() { python3 ${../modules/nixos/wireguard/nm_profile.py} "$@"; }
+    convert() { python3 ${../modules/core/wireguard/nm_profile.py} "$@"; }
     printf '[Interface]\n# Key for test\nPrivateKey = %s\nAddress = 10.2.0.2/32, 2a07:b944::2:2/128\nDNS = 10.2.0.1, 2a07:b944::2:1\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 192.0.2.1:51820\n' \
       "$(wg genkey)" "$(wg genkey | wg pubkey)" > proton1.conf
 
