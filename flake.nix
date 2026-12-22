@@ -46,7 +46,10 @@
 
       # One directory per machine under hosts/, named like the machine's hostname
       # (nh picks the configuration by hostname). See ARCHITECTURE.md, "Hosts".
-      hosts = [ "desktop" ];
+      hosts = [
+        "jack-desktop-1"
+        "jack-laptop-xps15"
+      ];
 
       mkNixos =
         host: hardwareModule:

@@ -1,5 +1,5 @@
-# Nix itself and its tooling: flakes, nh, comma, store hygiene, and which
-# proprietary packages are allowed.
+# Nix itself and its tooling
+# flakes, nh, comma, store hygiene, and which proprietary packages are allowed.
 { lib, ... }:
 {
   nix = {

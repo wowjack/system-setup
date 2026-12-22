@@ -6,7 +6,7 @@
     ./git.nix
     ./ssh.nix
     ./packages.nix
-    ./desktop
+    ./desktop-environment
   ];
 
   # The Home Manager release this config was first written for. It controls
