@@ -77,6 +77,13 @@ open: the GNOME module enables Avahi so the machine and others on the LAN
 
 ## Disk
 
+- **Installing erases a disk.** The installer only writes to the disk you
+  choose, shown in detail and confirmed by typing its name. It refuses
+  layouts that could reach other disks, disks in use, and other disks with
+  partitions labelled like the new layout's (disko finds partitions by
+  label). It erases the disk itself instead of disko's `destroy` mode, which
+  removes whole LVM volume groups and ZFS pools that may span other disks.
+  See README.md, "How only the chosen disk is erased".
 - **No encryption.** The disk is not encrypted (a deliberate choice), so
   anyone with physical access to the disk or machine can read all data on it,
   including `/home` and saved Wi-Fi/VPN credentials.

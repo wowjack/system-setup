@@ -48,8 +48,10 @@ in
 # disallowed unfree packages before the host's real hardware-configuration.nix
 # exists. Also instantiates disko's partitioning script for hosts/<host>/disko.nix,
 # both through the NixOS module and exactly as the installer (installer/install.sh)
-# builds it with the disko CLI. And checks the hostname matches the directory
-# name, which `nh os switch` relies on to pick the host's configuration.
+# builds it with the disko CLI, and checks that the installer accepts the layout
+# (installer/layout.nix) and knows the partition labels disko really uses. And
+# checks the hostname matches the directory name, which `nh os switch` relies
+# on to pick the host's configuration.
 lib.mapAttrs' (
   host: system:
   lib.nameValuePair "nixos-eval-${host}" (
@@ -57,15 +59,23 @@ lib.mapAttrs' (
       inherit (system.config.system.build) toplevel diskoScript;
       diskoCliScript = diskoCli {
         inherit pkgs;
-        mode = "destroy,format,mount";
+        mode = "format,mount";
         diskoFile = ../hosts/${host}/disko.nix;
         device = "/dev/disk/by-id/check";
       };
       inherit (system.config.networking) hostName;
+      layout = import ../installer/layout.nix { file = ../hosts/${host}/disko.nix; };
+      diskoLabels = lib.concatMap (
+        disk: map (partition: partition.label) (lib.attrValues disk.content.partitions)
+      ) (lib.attrValues system.config.disko.devices.disk);
     in
     assert lib.assertMsg (
       hostName == host
     ) "hosts/${host}: networking.hostName is \"${hostName}\", must be \"${host}\"";
+    assert lib.assertMsg (layout.problems == [ ])
+      "hosts/${host}/disko.nix is refused by the installer: ${lib.concatStringsSep "; " layout.problems}";
+    assert lib.assertMsg (lib.sort lib.lessThan layout.labels == lib.sort lib.lessThan diskoLabels)
+      "hosts/${host}/disko.nix: installer/layout.nix expects the labels ${toString layout.labels}, disko uses ${toString diskoLabels}";
     builtins.deepSeq [ toplevel.drvPath diskoScript.drvPath diskoCliScript.drvPath ] (
       pkgs.runCommand "nixos-eval-${host}" { } "touch $out"
     )
@@ -138,8 +148,12 @@ lib.mapAttrs' (
   # utils/factorio-setup-symlinks.sh moves data and links it, and refuses conflicts.
   factorio-symlinks = import ./factorio-symlinks.nix { inherit pkgs; };
 
-  # installer/install.sh refuses bad hosts and wrong master keys before touching a disk.
+  # installer/install.sh refuses bad hosts, layouts and master keys before touching a disk.
   installer = import ./installer.nix { inherit pkgs installer; };
+
+  # installer/install.sh erases and installs on the chosen disk only, after a
+  # confirmation (VM test; needs KVM).
+  installer-disks = import ./installer-disks.nix { inherit pkgs diskoCli; };
 
   lint =
     let

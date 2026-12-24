@@ -290,29 +290,54 @@ no optional feature and one with all of them. They validate the dconf
 settings and the Hyprland config and session services of every system that
 has them, with that system's own packages. They also check that every secret
 is encrypted, test the disk layout and the secrets setup in VMs, test the
-Factorio utility script, test the installer's checks before it touches a disk, and lint the
-repository. See TESTING.md.
+Factorio utility script, test the installer (its checks without root, and its
+disk handling in a VM), and lint the repository. See TESTING.md.
 
 ### Installer (`installer/`)
 
 `install.sh`, wrapped by `default.nix` with `writeShellApplication` (which
-shellchecks it at build time and puts disko, git, age, lsblk and the NixOS
-install tools, all pinned by `flake.lock`, on its `PATH`). It is
+shellchecks it at build time and puts disko, git, age, jq, util-linux and the
+NixOS install tools, all pinned by `flake.lock`, on its `PATH`;
+`nix-instantiate` and `udevadm` come from the live system). It is
 `packages.install`, run from the live ISO with
 `nix run github:wowjack/system-setup#install -- <host>`; README.md,
 "Installing", lists its steps. It runs in two phases:
 
 1. **Checks, as any user, touching nothing:** clones the repository, finds
-   `hosts/<host>`, and checks the pasted master key against `.sops.yaml`.
-2. **Install, as root:** picks and erases the disk (disko), generates and
+   `hosts/<host>`, checks its disk layout with `layout.nix`, and checks the
+   pasted master key against `.sops.yaml`.
+2. **Install, as root:** lists the disks (refusing those in use), shows the
+   chosen one in detail, and erases it only after you type its name. Then
+   disko creates and mounts the layout, and the installer generates and
    `git add`s `hosts/<host>/hardware-configuration.nix`, writes the key to
    `/mnt/persist`, copies the repository to `/mnt/home/user/repos/system-setup`,
-   then runs `nixos-install` from there and gives `user` its home directory.
+   runs `nixos-install` from there and gives `user` its home directory.
+
+`layout.nix` evaluates `hosts/<host>/disko.nix` with a placeholder device,
+without a store or nixpkgs (`nix-instantiate --store dummy://`: the file is
+plain data). It returns the problems that would let the layout reach other
+disks, and the partition labels disko will create. Exactly one disk with the
+given device, no `/dev/…` path anywhere else, GPT with only
+filesystem/btrfs/swap contents, and labels of 1–36 characters of
+`A-Za-z0-9_-`, which disko uses unchanged in `/dev/disk/by-partlabel`.
+`checks.nixos-eval-<host>` asserts that every host passes, and that the labels
+match the ones disko's NixOS module computes.
+
+The installer erases the disk itself (`wipefs` on its partitions, then on the
+disk) and runs disko with `--mode format,mount` only. disko's `destroy` mode
+isn't used, because for LVM and ZFS members on the disk it removes the whole
+volume group or pool, which can span other disks. disko addresses the new
+partitions by GPT label, so the installer refuses while another disk has a
+partition with one of those labels. After disko, it checks that every new
+partition and every mount under `/mnt` is on the chosen disk. README.md, "How
+only the chosen disk is erased", has the full list of safeguards.
 
 The repository is cloned rather than taken from the flake's own source because
 the installed system needs a git checkout (`nh os` and committing the new
-hardware file use it). `checks.installer` tests the first phase; the second is
-only tested by installing (TESTING.md).
+hardware file use it). `checks.installer` tests the first phase.
+`checks.installer-disks` tests the disk handling in a VM, with disko's real
+format script but stubbed NixOS install tools. A full install is only tested by
+installing (TESTING.md).
 
 ### Utilities (`utils/`)
 
