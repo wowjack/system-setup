@@ -1,5 +1,6 @@
-# installer/install.sh refuses an unknown host, a malformed command line and a
-# wrong master key, all before it asks for root or touches a disk. Runs without
+# installer/install.sh refuses an unknown host, a malformed command line, a disk
+# layout that could reach other disks and a wrong master key, all before it
+# asks for root or touches a disk. Runs without
 # root against a throwaway repository and age keys; nothing is erased.
 { pkgs, installer }:
 pkgs.runCommand "check-installer"
@@ -7,6 +8,7 @@ pkgs.runCommand "check-installer"
     nativeBuildInputs = with pkgs; [
       age
       git
+      nix # nix-instantiate, which the installer takes from the live system
     ];
   }
   ''
@@ -28,12 +30,57 @@ pkgs.runCommand "check-installer"
     right="$(grep '^AGE-SECRET-KEY-' right.txt)"
     wrong="$(grep '^AGE-SECRET-KEY-' wrong.txt)"
 
-    # A repository with one host and secrets encrypted to the right key.
+    # A repository with secrets encrypted to the right key, a host with a real
+    # layout, and hosts whose layouts reach beyond the chosen disk.
     repo="$TMPDIR/repo"
-    mkdir -p "$repo/hosts/foo"
+    mkdir -p "$repo"
     printf 'creation_rules:\n  - path_regex: (^|/)secrets/\n    age: %s\n' \
       "$(age-keygen -y right.txt)" > "$repo/.sops.yaml"
-    echo '{ }' > "$repo/hosts/foo/default.nix"
+    host() {
+      mkdir -p "$repo/hosts/$1"
+      echo '{ }' > "$repo/hosts/$1/default.nix"
+      cat > "$repo/hosts/$1/disko.nix"
+    }
+    host foo < ${../hosts/jack-laptop-xps15/disko.nix}
+    host two-disks <<'EOF'
+    { device, ... }: {
+      disko.devices.disk.main = { type = "disk"; inherit device; content = { type = "gpt"; partitions = { }; }; };
+      disko.devices.disk.other = { type = "disk"; device = "/dev/sdb"; content = { type = "gpt"; partitions = { }; }; };
+    }
+    EOF
+    host fixed-device <<'EOF'
+    { ... }: {
+      disko.devices.disk.main = { type = "disk"; device = "/dev/nvme0n1"; content = { type = "gpt"; partitions = { }; }; };
+    }
+    EOF
+    host device-in-args <<'EOF'
+    { device, ... }: {
+      disko.devices.disk.main = {
+        type = "disk"; inherit device;
+        content = { type = "gpt"; partitions.root = { size = "100%"; content = { type = "btrfs"; extraArgs = [ "-f" "/dev/sdb" ]; }; }; };
+      };
+    }
+    EOF
+    host lvm <<'EOF'
+    { device, ... }: {
+      disko.devices.disk.main = {
+        type = "disk"; inherit device;
+        content = { type = "gpt"; partitions.pv = { size = "100%"; content = { type = "lvm_pv"; vg = "pool"; }; }; };
+      };
+      disko.devices.lvm_vg.pool = { type = "lvm_vg"; lvs = { }; };
+    }
+    EOF
+    host encrypted <<'EOF'
+    { device, ... }: {
+      disko.devices.disk.main = {
+        type = "disk"; inherit device;
+        content = { type = "gpt"; partitions.root = { size = "100%"; content = { type = "luks"; name = "crypted"; }; }; };
+      };
+    }
+    EOF
+    host not-nix <<'EOF'
+    { device, ... }: {
+    EOF
     git -C "$repo" init -q
     git -C "$repo" add -A
     git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m fixture
@@ -46,6 +93,15 @@ pkgs.runCommand "check-installer"
 
     # A host the repository doesn't have.
     expect_error "$right" bar --repo "$repo" ; expect_output "add the host first"
+
+    # Layouts that could reach beyond the chosen disk, refused before the key
+    # is asked for.
+    for bad in two-disks fixed-device device-in-args lvm encrypted; do
+      expect_error "$right" "$bad" --repo "$repo" ; expect_output "could reach more than the one disk"
+      if grep -q "Master key matches" out; then fail "$bad: asked for the key"; fi
+    done
+    expect_output "partition root holds luks; only filesystem btrfs swap are allowed"
+    expect_error "$right" not-nix --repo "$repo" ; expect_output "could not evaluate hosts/not-nix/disko.nix"
 
     # A wrong, a malformed and a missing master key.
     expect_error "$wrong" foo --repo "$repo" ; expect_output "wrong key"
