@@ -1,8 +1,7 @@
-# VM test of hosts/jack-desktop-1/disko.nix, using disko's test harness (the
-# `disko-tests` input, see flake.nix): formats a virtual disk with the layout
-# (and destroys/recreates it to check that works), boots a minimal system from
-# it, then checks the mounts, mount options, the snapshots subvolume and the
-# swapfile. Needs KVM.
+# VM test of hosts/jack-desktop-1/disko.nix, using disko's test harness: formats a
+# virtual disk with the layout (and destroys/recreates it to check that works),
+# boots a minimal system from it, then checks the mounts, mount options, the
+# snapshots subvolume and the swapfile. Needs KVM.
 { pkgs, diskoLib }:
 diskoLib.testLib.makeDiskoTest {
   inherit pkgs;
