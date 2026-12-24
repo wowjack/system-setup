@@ -140,9 +140,6 @@ of life.
   changes until `nix flake update` is run and the lock file is committed.
 - The wallpaper is downloaded from a commit-pinned GitHub URL and checked
   against a fixed hash (`modules/features/desktop/home/shared.nix`).
-- `disko-tests` (`flake.nix`) pins an unreleased disko commit, but only
-  `checks.disko-layout` uses it; hosts and the installer use the disko
-  release.
 - nix-flatpak is pinned by `flake.lock`; the Flatpak apps it installs are not
   (see [Flatpak](#flatpak)).
 - sops-nix is pinned by `flake.lock` like the other inputs. It runs as root

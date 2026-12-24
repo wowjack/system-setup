@@ -22,14 +22,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # disko's VM test harness, for checks.disko-layout only (hosts and the
-    # installer use `disko` above). The release's harness reads
-    # boot.initrd.systemd.enable, which NixOS 26.11 removed; so far only disko's
-    # master has the fix. Remove this input once a disko release includes it.
-    disko-tests = {
-      url = "github:nix-community/disko/2e99380b326b8007a24c3ab27551a9de8c652e1c";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Declarative Flatpak apps from Flathub (modules/features/desktop/flatpak.nix).
     # No inputs of its own. `latest` follows releases.
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
@@ -47,7 +39,6 @@
       home-manager,
       nix-index-database,
       disko,
-      disko-tests,
       sops-nix,
       nix-flatpak,
       claude-code,
@@ -111,7 +102,7 @@
       checks.${system} = import ./checks {
         inherit pkgs self installer;
         hmLib = home-manager.lib.hm;
-        diskoLib = disko-tests.lib;
+        diskoLib = disko.lib;
         # The function the disko CLI evaluates (as the installer runs it).
         diskoCli = import "${disko}/cli.nix";
         sopsModule = sops-nix.nixosModules.sops;

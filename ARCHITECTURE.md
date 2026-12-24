@@ -12,8 +12,7 @@ remain bootable until garbage-collected.
 
 ```
 flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26.11),
- │            nix-index-database, disko, sops-nix, nix-flatpak, claude-code (overlay),
- │            disko-tests (disko's VM test harness, for checks.disko-layout only)
+ │            nix-index-database, disko, sops-nix, nix-flatpak, claude-code (overlay)
  │
  ├─ hosts ───── [ "<host>" … ]
  ├─ nixosConfigurations.<host> = mkNixos [ hosts/<host> hardware-configuration.nix ]
@@ -69,10 +68,6 @@ Home Manager input that follows it set the NixOS release every host runs, and
 other inputs (disko, sops-nix, nix-index-database, nix-flatpak, claude-code)
 follow the same nixpkgs; their modules and overlay apply to the host's package
 set. nixpkgs also provides the dev shell, formatter and the checks' tooling.
-`disko-tests` is a second copy of disko, used only for its VM test harness by
-`checks.disko-layout`: the harness in disko's latest release reads
-`boot.initrd.systemd.enable`, which NixOS 26.11 removed, and so far only
-disko's master has the fix. It should be removed once a disko release has it.
 `flake.lock` pins exact
 revisions. Packages change only when `nix flake update` is run and the new lock
 file is committed.
