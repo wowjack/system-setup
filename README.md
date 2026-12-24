@@ -1,13 +1,14 @@
 Dotfiles and stuff for my machines: NixOS for the system and Home Manager
-for my user. Each machine (host) has a directory under `hosts/` and is listed,
-with the NixOS release it runs, in `hosts` in `flake.nix`. Every host gets the
+for my user. Each machine (host) has a directory under `hosts/` and is listed
+in `hosts` in `flake.nix`. All hosts run the same NixOS release (the `nixpkgs`
+input in `flake.nix`). Every host gets the
 core configuration (`modules/core/`) and picks optional features
 (`modules/features/`) in its `hosts/<host>/default.nix`.
 
 | Host | Machine | NixOS |
 | --- | --- | --- |
-| `jack-desktop-1` | my desktop workstation | 26.05 |
-| `jack-laptop-xps15` | Dell XPS 15 laptop (not installed yet) | 26.11 |
+| `jack-desktop-1` | my desktop workstation | 26.11 |
+| `jack-laptop-xps15` | Dell XPS 15 laptop | 26.11 |
 
 ## Choosing features for a host
 
@@ -59,7 +60,7 @@ for the first switch after a host is renamed.
 | Apply until next reboot only (try something out)            | `nh os test`                                                                                      |
 | Build without applying                                      | `nh os build`                                                                                     |
 | Update all packages                                         | `nix flake update`, then `nh os switch`, then commit `flake.lock`                                 |
-| Upgrade a host to a newer NixOS release                     | add the release's inputs and `releases` entry if missing, change the host's entry in `hosts` (`flake.nix`); keep its `stateVersion` |
+| Upgrade to a newer NixOS release (all hosts)                | change the release in the `nixpkgs` and `home-manager` input URLs (`flake.nix`), `nix flake update`, then `nh os boot` and reboot; keep each host's `stateVersion` |
 | Undo the last switch                                        | `nh os rollback` (or pick an older entry in the boot menu)                                        |
 | Run a program without installing it                         | `, <command>`                                                                                     |
 | Find which package has a command or file                    | type the command, or `nix-locate bin/<command>`                                                   |
@@ -105,9 +106,7 @@ can check it), then push it:
    the NixOS release you install with. Adjust `hosts/<host>/disko.nix` if the
    machine needs a different disk layout (e.g. swapfile size, or a swap
    partition for hibernation as on `jack-laptop-xps15`).
-3. Add `<host> = "<release>";` to `hosts` in `flake.nix`. A release not yet in
-   `releases` needs its `nixpkgs-<yy>-<mm>` and `home-manager-<yy>-<mm>` inputs
-   (`nix flake lock` then adds them to `flake.lock`) and an entry in `releases`.
+3. Add `"<host>"` to `hosts` in `flake.nix`.
 4. `git add hosts/<host>`, run `nix flake check`, commit and push.
 
 Until its hardware file exists, the host has no `nixosConfigurations` entry;
@@ -115,8 +114,8 @@ Until its hardware file exists, the host has no `nixosConfigurations` entry;
 
 ### Installing
 
-1. Boot the graphical ISO of the host's NixOS release (`hosts` in
-   `flake.nix`), connect to the network, and open a terminal. Don't start the
+1. Boot the graphical ISO of the NixOS release in `flake.nix` (the `nixpkgs`
+   input), connect to the network, and open a terminal. Don't start the
    graphical installer.
 2. Open the Bitwarden web vault in Firefox and copy the master key from the
    note "system-setup sops master key" (see [Secrets](#secrets)), then run
@@ -271,7 +270,7 @@ Put a `flake.nix` in the project with its tools, and an `.envrc` containing
 
 ```nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   outputs =
     { nixpkgs, ... }:
     let
@@ -371,7 +370,7 @@ Standalone helper scripts that aren't part of the system configuration live in
   of 3 runs of a VM test that pressed real keys; the cause wasn't found, and
   the Hyprland session is unfinished for now.
 - Zotero from nixpkgs can't be used on NixOS 26.11: it bundles Firefox ESR
-  140, which is past its end of life and refused as insecure. The 26.11 laptop
-  installs it from Flathub instead. When nixpkgs' Zotero moves to a supported
-  Firefox, switch the laptop to `local.desktop.apps.research` and drop the
-  Flatpak.
+  140, which is past its end of life and refused as insecure. Both hosts
+  install it from Flathub instead. When nixpkgs' Zotero moves to a supported
+  Firefox, switch them to `local.desktop.apps.research` (also re-enable it in
+  `checks/feature-host.nix`) and drop the Flatpak.

@@ -111,9 +111,9 @@ extensions and apps with the same trust as any program you run.
 Hosts with `local.desktop.flatpak` install the apps they list in
 `services.flatpak.packages` from Flathub, with
 [nix-flatpak](https://github.com/gmodena/nix-flatpak). This is used only where
-nixpkgs can't provide an app safely: the laptop (NixOS 26.11) gets Zotero this
-way, because nixpkgs' Zotero there bundles Firefox ESR 140, which is past its
-end of life.
+nixpkgs can't provide an app safely: both hosts get Zotero this way, because
+nixpkgs' Zotero on NixOS 26.11 bundles Firefox ESR 140, which is past its end
+of life.
 
 - **Not pinned.** Flatpak apps are not covered by `flake.lock` or by NixOS
   rollbacks. A switch installs whatever version Flathub serves at that moment,
@@ -133,8 +133,9 @@ end of life.
   changes until `nix flake update` is run and the lock file is committed.
 - The wallpaper is downloaded from a commit-pinned GitHub URL and checked
   against a fixed hash (`modules/features/desktop/home/shared.nix`).
-- Each host's NixOS release is a separate nixpkgs + Home Manager pair, each
-  pinned in `flake.lock` (`releases` in `flake.nix`).
+- `disko-tests` (`flake.nix`) pins an unreleased disko commit, but only
+  `checks.disko-layout` uses it; hosts and the installer use the disko
+  release.
 - nix-flatpak is pinned by `flake.lock`; the Flatpak apps it installs are not
   (see [Flatpak](#flatpak)).
 - sops-nix is pinned by `flake.lock` like the other inputs. It runs as root

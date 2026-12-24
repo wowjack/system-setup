@@ -21,7 +21,7 @@ let
   homeOf = system: system.config.home-manager.users.user;
 
   # One check named "<prefix>-<system name>" for each system where `enabled system`.
-  # Each is built with that system's own packages (its NixOS release).
+  # Each is built with that system's own packages.
   perSystem =
     prefix: enabled: mkCheck:
     lib.mapAttrs' (name: system: lib.nameValuePair "${prefix}-${name}" (mkCheck system)) (

@@ -2,7 +2,7 @@
 # automatically; `local` below picks the optional features (modules/features).
 # The disk layout is in ./disko.nix; other hardware (kernel modules, CPU
 # microcode) is in ./hardware-configuration.nix, generated on the machine itself.
-# Its NixOS release is chosen in `hosts` in flake.nix.
+# Its NixOS release is the `nixpkgs` input in flake.nix.
 { pkgs, ... }:
 {
   imports = [

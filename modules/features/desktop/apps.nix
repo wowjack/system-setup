@@ -24,7 +24,7 @@ let
       unfree = [ "obsidian" ];
     };
     # On NixOS 26.11, nixpkgs' Zotero bundles Firefox ESR 140, which is past its
-    # end of life and refused as insecure. A host on 26.11 installs Zotero as a
+    # end of life and refused as insecure. The hosts install Zotero as a
     # Flatpak instead (./flatpak.nix; see hosts/jack-laptop-xps15).
     research = {
       description = "research apps (Zotero)";

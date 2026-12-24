@@ -16,7 +16,7 @@ import uuid
 import gi
 
 gi.require_version("NM", "1.0")
-from gi.repository import NM  # noqa: E402
+from gi.repository import NM
 
 # Fixed namespace for the profile UUIDs (uuid5 of a name in it).
 UUID_NAMESPACE = uuid.UUID("2f4c1d36-5b0e-4f53-9a7e-3d8c6a1b9e20")
