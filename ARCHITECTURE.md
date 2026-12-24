@@ -4,23 +4,22 @@ This repository is a Nix flake whose main outputs are NixOS systems, one per
 machine (host): `nixosConfigurations.<host>`. Every host gets the same core
 configuration (`modules/core/`); optional features (`modules/features/`) are
 switched on per host with `local.*` options; and each host's own directory
-(`hosts/<host>/`) holds its hardware, its feature choices and the NixOS
-release it runs. `nixos-rebuild` evaluates a host into a single immutable
+(`hosts/<host>/`) holds its hardware and its feature choices. All hosts run
+the same NixOS release. `nixos-rebuild` evaluates a host into a single immutable
 system closure in `/nix/store` and activates it. Nothing is installed
 imperatively. Every rebuild produces a new generation, and older generations
 remain bootable until garbage-collected.
 
 ```
-flake.nix ── inputs (pinned in flake.lock): per NixOS release a nixpkgs + home-manager pair
- │            (26.05: nixpkgs, home-manager; 26.11: nixpkgs-26-11, home-manager-26-11),
- │            nix-index-database, disko, sops-nix, nix-flatpak, claude-code (overlay)
+flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26.11),
+ │            nix-index-database, disko, sops-nix, nix-flatpak, claude-code (overlay),
+ │            disko-tests (disko's VM test harness, for checks.disko-layout only)
  │
- ├─ releases ── "<release>" = { nixpkgs; home-manager; }
- ├─ hosts ───── <host> = "<release>"
- ├─ nixosConfigurations.<host> = mkNixos <release> [ hosts/<host> hardware-configuration.nix ]
- │   (only for hosts with a hardware file). mkNixos builds, with that release's nixpkgs:
+ ├─ hosts ───── [ "<host>" … ]
+ ├─ nixosConfigurations.<host> = mkNixos [ hosts/<host> hardware-configuration.nix ]
+ │   (only for hosts with a hardware file). mkNixos builds:
  │   nixosSystem [
- │     <release's home-manager>.nixosModules.home-manager
+ │     home-manager.nixosModules.home-manager
  │     nix-index-database, disko, sops-nix, nix-flatpak modules; claude-code overlay
  │     modules/ ──────────────────────── every module, on every host
  │       ├─ core/ ────────────────────── always on
@@ -63,18 +62,22 @@ flake.nix ── inputs (pinned in flake.lock): per NixOS release a nixpkgs + ho
 
 ### Flake (`flake.nix`, `flake.lock`)
 
-Declares the inputs and wires the modules together. Each NixOS release in use
-has a nixpkgs input and a Home Manager input that follows it (`releases`), and
-each host names the release it runs (`hosts`). Home Manager uses the system's
-nixpkgs instance (`useGlobalPkgs`), so a host has one package set and one
-unfree allowlist. The other inputs (disko, sops-nix, nix-index-database,
-nix-flatpak, claude-code) are shared by all releases: their modules and
-overlay apply to the host's own package set. The 26.05 inputs also provide
-the dev shell, formatter and the checks' tooling. `flake.lock` pins exact
+Declares the inputs and wires the modules together. One nixpkgs input and a
+Home Manager input that follows it set the NixOS release every host runs, and
+`hosts` lists the hosts. Home Manager uses the system's nixpkgs instance
+(`useGlobalPkgs`), so a host has one package set and one unfree allowlist. The
+other inputs (disko, sops-nix, nix-index-database, nix-flatpak, claude-code)
+follow the same nixpkgs; their modules and overlay apply to the host's package
+set. nixpkgs also provides the dev shell, formatter and the checks' tooling.
+`disko-tests` is a second copy of disko, used only for its VM test harness by
+`checks.disko-layout`: the harness in disko's latest release reads
+`boot.initrd.systemd.enable`, which NixOS 26.11 removed, and so far only
+disko's master has the fix. It should be removed once a disko release has it.
+`flake.lock` pins exact
 revisions. Packages change only when `nix flake update` is run and the new lock
 file is committed.
 
-`mkNixos <release> <modules>` builds a system on a release from every module
+`mkNixos <modules>` builds a system from every module
 in `modules/` plus the given host modules. `nixosConfigurations.<host>` is
 defined only for hosts in `hosts` whose `hosts/<host>/hardware-configuration.nix`
 exists and is tracked by git. That file comes from `nixos-generate-config` on
@@ -102,8 +105,8 @@ host".
 
 | Host | Release | Features | Notes |
 | --- | --- | --- | --- |
-| `jack-desktop-1` | 26.05 | desktop (+ Hyprland, all app groups), gaming, virtualisation | AMD; never sleeps, so it stays reachable over Tailscale; its disk layout is the one tested by `checks.disko-layout` |
-| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition; Zotero from Flathub; not installed yet |
+| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | AMD; never sleeps, so it stays reachable over Tailscale; Zotero from Flathub; its disk layout is the one tested by `checks.disko-layout` |
+| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition; Zotero from Flathub |
 
 ### Core and features (`modules/`)
 
@@ -326,14 +329,13 @@ configuration uses them; `checks.lint` shellchecks them, and
   machine has, a feature can't be half-imported (system part without its Home
   Manager part), and the checks can evaluate every feature on a stand-in host
   even when no real host uses it.
-- **A NixOS release per host.** A new machine can be installed with the current
-  release while an existing one keeps its own until it is upgraded (change its
-  entry in `hosts`). Releases no host uses any more should be removed from the
-  inputs.
+- **One NixOS release for all hosts.** Every host runs the release of the
+  `nixpkgs` input, so an upgrade changes the input URLs once for all hosts.
+  Each host keeps the `system.stateVersion` it was installed with.
 - **nixpkgs first, Flatpak as the exception.** Apps from nixpkgs are pinned by
   `flake.lock` and covered by rollbacks. The cost is Flatpak's sandbox (see
   SECURITY.md). Flatpak (`local.desktop.flatpak`) is only for apps nixpkgs
-  can't provide safely on a host's release.
+  can't provide safely on the current release.
 - **No global language toolchains.** Each project declares its tools in a
   devShell, and direnv + nix-direnv load it per directory. That keeps toolchain
   versions per project and out of the global environment.
