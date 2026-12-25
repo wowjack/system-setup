@@ -6,11 +6,10 @@
 #   host uses it, and that they combine. Add new features' switches here.
 { mkNixos }:
 let
-  release = "26.05";
   host = features: {
     imports = [ ./stub-hardware.nix ];
     networking.hostName = "check";
-    system.stateVersion = release;
+    system.stateVersion = "26.11";
     # Real hosts get their filesystems from hosts/<host>/disko.nix.
     fileSystems = {
       "/" = {
@@ -26,16 +25,16 @@ let
   };
 in
 {
-  minimal = mkNixos release [ (host { }) ];
+  minimal = mkNixos [ (host { }) ];
 
-  all-features = mkNixos release [
+  all-features = mkNixos [
     (host {
       desktop = {
         enable = true;
         hyprland.enable = true;
         apps = {
           office.enable = true;
-          research.enable = true;
+          #research.enable = true;
           communication.enable = true;
           media.enable = true;
         };
