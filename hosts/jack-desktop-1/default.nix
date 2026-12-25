@@ -20,14 +20,17 @@
       hyprland.enable = true;
       apps = {
         office.enable = true;
-        research.enable = true;
+        #research.enable = true; nixpkgs zotero wants an insecure package, using flatpak instead
         communication.enable = true;
         media.enable = true;
       };
+      flatpak.enable = true;
     };
     gaming.enable = true;
     virtualisation.enable = true;
   };
+
+  services.flatpak.packages = [ "org.zotero.Zotero" ];
 
   # GPU monitor for this machine's AMD graphics card.
   home-manager.users.user.home.packages = [ pkgs.amdgpu_top ];
