@@ -8,6 +8,7 @@
     ./power.nix
     ./firmware.nix
     ./graphics.nix
+    ./woofers.nix
     # The disk is only chosen (and erased) when installing; afterwards filesystems
     # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
