@@ -19,7 +19,7 @@
       hyprland.enable = true;
       apps = {
         office.enable = true;
-        #research.enable = true; nixpkgs zotero wants an insecure package, using flatpak instead
+        research.enable = true;
         communication.enable = true;
         media.enable = true;
       };
@@ -29,8 +29,6 @@
     server.enable = true;
     virtualisation.enable = true;
   };
-
-  services.flatpak.packages = [ "org.zotero.Zotero" ];
 
   # `fwupdmgr refresh && fwupdmgr update` installs firmware updates.
   services.fwupd.enable = true;

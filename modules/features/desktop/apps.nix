@@ -3,6 +3,7 @@
 # The applications every desktop gets are in ./home/default.nix.
 #
 # To add a group, add an entry to `groups`; it gets its option automatically.
+# `flatpaks` (optional) lists apps to install from Flathub (./flatpak.nix).
 {
   config,
   lib,
@@ -24,11 +25,12 @@ let
       unfree = [ "obsidian" ];
     };
     # On NixOS 26.11, nixpkgs' Zotero bundles Firefox ESR 140, which is past its
-    # end of life and refused as insecure. The hosts install Zotero as a
-    # Flatpak instead (./flatpak.nix; see hosts/jack-laptop-xps15).
+    # end of life and refused as insecure, so it comes from Flathub. Once it
+    # bundles a supported Firefox, use `packages = [ pkgs.zotero ];` instead.
     research = {
-      description = "research apps (Zotero)";
-      packages = [ pkgs.zotero ];
+      description = "research apps (Zotero; requires local.desktop.flatpak)";
+      packages = [ ];
+      flatpaks = [ "org.zotero.Zotero" ];
       unfree = [ ];
     };
     communication = {
@@ -71,6 +73,8 @@ in
     }) enabled;
 
     nixpkgs.config.allowUnfreePackages = lib.concatMap (group: group.unfree) (lib.attrValues enabled);
+
+    services.flatpak.packages = lib.concatMap (group: group.flatpaks or [ ]) (lib.attrValues enabled);
 
     home-manager.sharedModules = lib.mapAttrsToList (_: group: {
       home.packages = group.packages;

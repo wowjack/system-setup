@@ -34,8 +34,7 @@ in
         hyprland.enable = true;
         apps = {
           office.enable = true;
-          # research: nixpkgs' Zotero is refused as insecure on NixOS 26.11
-          # (modules/features/desktop/apps.nix). Re-enable when that is fixed.
+          research.enable = true;
           communication.enable = true;
           media.enable = true;
         };

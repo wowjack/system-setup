@@ -124,8 +124,7 @@ apps bound to it, so that is not a usable "only some apps" mode.
   evaluated and its partitioning script instantiated (`nixos-eval-jack-laptop-xps15`).
 - **Feature combinations.** Every feature is evaluated alone with the core
   (per host) and all together (`nixos-eval-all-features`), not in every
-  combination. The `research` app group is left out of `all-features` (and
-  so isn't evaluated): nixpkgs' Zotero is refused as insecure on NixOS 26.11.
+  combination.
 - **Flatpak apps.** Only the configuration is evaluated. Whether Flathub
   installs and updates the apps (network, Flathub's state) is only known on
   the machine: `systemctl status flatpak-managed-install`.

@@ -117,11 +117,12 @@ extensions and apps with the same trust as any program you run.
 
 ## Flatpak
 
-Hosts with `local.desktop.flatpak` install the apps they list in
-`services.flatpak.packages` from Flathub, with
+Hosts with `local.desktop.flatpak` install the apps in
+`services.flatpak.packages` (from their app groups, or added by the host) from
+Flathub, with
 [nix-flatpak](https://github.com/gmodena/nix-flatpak). This is used only where
-nixpkgs can't provide an app safely: both hosts get Zotero this way, because
-nixpkgs' Zotero on NixOS 26.11 bundles Firefox ESR 140, which is past its end
+nixpkgs can't provide an app safely: the `research` app group gets Zotero this way,
+because nixpkgs' Zotero on NixOS 26.11 bundles Firefox ESR 140, which is past its end
 of life.
 
 - **Not pinned.** Flatpak apps are not covered by `flake.lock` or by NixOS

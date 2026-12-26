@@ -22,6 +22,7 @@
       hyprland.enable = true;
       apps = {
         office.enable = true;
+        research.enable = true;
         communication.enable = true;
         media.enable = true;
       };
@@ -30,10 +31,6 @@
     gaming.enable = true;
     virtualisation.enable = true;
   };
-
-  # Zotero from Flathub: on NixOS 26.11 the nixpkgs package (the `research` app
-  # group) bundles an end-of-life, insecure Firefox ESR.
-  services.flatpak.packages = [ "org.zotero.Zotero" ];
 
   # The NixOS release this machine was first installed with. It controls the
   # defaults for stateful data (databases, etc.), NOT the package versions.

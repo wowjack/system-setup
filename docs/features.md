@@ -17,11 +17,11 @@ local = {
     hyprland.enable = true;   # Hyprland session next to GNOME
     apps = {
       office.enable = true;         # Obsidian, LibreOffice, TeX Live, Okular
-      research.enable = true;       # Zotero
+      research.enable = true;       # Zotero (needs flatpak.enable)
       communication.enable = true;  # Discord, Slack, Zoom
       media.enable = true;          # VLC, OBS Studio, EasyEffects, qBittorrent
     };
-    flatpak.enable = true;    # Flathub apps listed in services.flatpak.packages
+    flatpak.enable = true;    # apps from Flathub
   };
   gaming.enable = true;           # Steam
   server.enable = true;           # always on: never sleeps, recovers from freezes and failed boots
@@ -65,14 +65,14 @@ Optional (`modules/features/`):
 
 ## Flatpak apps
 
-Flatpak apps are for what nixpkgs can't provide safely; list them by Flathub
-ID: `services.flatpak.packages = [ "org.zotero.Zotero" ];`. They are installed
+Flatpak apps are for what nixpkgs can't provide safely. App groups list theirs as
+`flatpaks` in `modules/features/desktop/apps.nix`; a host can add its own by
+Flathub ID: `services.flatpak.packages = [ "org.example.App" ];`. They are installed
 (and ones removed from the list uninstalled) on the next switch and updated
 weekly. They are not pinned by `flake.lock` and not rolled back
 ([SECURITY.md](../SECURITY.md#flatpak)).
 
-Zotero from nixpkgs can't be used on NixOS 26.11: it bundles Firefox ESR
-140, which is past its end of life and refused as insecure. Both hosts
-install it from Flathub instead. When nixpkgs' Zotero moves to a supported
-Firefox, switch them to `local.desktop.apps.research` (also re-enable it in
-`checks/feature-host.nix`) and drop the Flatpak.
+The `research` group installs Zotero this way. nixpkgs' Zotero can't be used on
+NixOS 26.11: it bundles Firefox ESR 140, which is past its end of life and
+refused as insecure. When it moves to a supported Firefox, switch the group back
+to `pkgs.zotero` in `apps.nix`.

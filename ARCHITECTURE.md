@@ -102,8 +102,8 @@ docs/installation.md, "Adding a host".
 
 | Host | Release | Features | Notes |
 | --- | --- | --- | --- |
-| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, server, virtualisation | AMD; Zotero from Flathub; its disk layout is the one tested by `checks.disko-layout` |
-| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition; Zotero from Flathub |
+| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), gaming, server, virtualisation | AMD; its disk layout is the one tested by `checks.disko-layout` |
+| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition |
 
 ### Core and features (`modules/`)
 
