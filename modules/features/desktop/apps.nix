@@ -48,12 +48,13 @@ let
       ];
     };
     media = {
-      description = "media apps (VLC, OBS Studio, EasyEffects, qBittorrent)";
+      description = "media apps (VLC, OBS Studio, EasyEffects, qBittorrent, ffmpeg)";
       packages = with pkgs; [
         vlc
         obs-studio
         easyeffects
         qbittorrent
+        ffmpeg
       ];
       unfree = [ ];
     };

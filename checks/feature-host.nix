@@ -40,9 +40,11 @@ in
         };
         flatpak.enable = true;
       };
+      development.enable = true;
       gaming.enable = true;
       server.enable = true;
       virtualisation.enable = true;
+      vpn.enable = true;
     })
   ];
 }

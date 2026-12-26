@@ -6,8 +6,8 @@ Secrets are stored encrypted in this public repository with
 
 | File | Contents |
 | --- | --- |
-| `secrets/secrets.yaml` | `user_password_hash` (login password), `ssh_id_ed25519` and `ssh_id_ed25519_pub` (SSH key pair, linked into `~/.ssh`) |
-| `secrets/wireguard/<name>.conf` | One WireGuard VPN profile each, as downloaded from ProtonVPN (none yet; the folder is created with the first). Loaded into NetworkManager as profile `<name>`; never connects on its own. |
+| `secrets/secrets.yaml` | `user_password_hash` (login password), `ssh_id_ed25519` and `ssh_id_ed25519_pub` (SSH key pair, linked into `~/.ssh` on hosts with `local.development`) |
+| `secrets/wireguard/<name>.conf` | One WireGuard VPN profile each, as downloaded from ProtonVPN (none yet; the folder is created with the first). Loaded into NetworkManager as profile `<name>` on hosts with `local.vpn`; never connects on its own. |
 | `.sops.yaml` | The master key's public half. Anyone can encrypt with it; only the master key decrypts. |
 
 **The master key** is a single age key (`AGE-SECRET-KEY-1…`). It is never in

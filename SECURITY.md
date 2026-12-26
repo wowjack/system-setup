@@ -39,7 +39,10 @@ decrypted on the machine by sops-nix (docs/secrets.md).
   partition) is unencrypted. (A profile imported the usual way would be stored on disk
   in `/etc`.)
 - **The SSH private key has no passphrase.** Any program running as `user`
-  can read and use it, as before.
+  can read and use it, as before. Only hosts with `local.development` decrypt
+  it, so it isn't installed on a machine that just runs services. This doesn't
+  protect it from someone with root there: the master key on that machine still
+  opens it.
 - **Installing.** The installer (`installer/install.sh`) reads the key
   without echoing it and checks it against `.sops.yaml` before it touches
   the disk. The key is held only in a shell variable and passed through pipes
@@ -112,7 +115,7 @@ unsandboxed with full access to your home directory and session. That applies
 to Discord, Slack, Zoom, Steam, Obsidian, VS Code and the rest. VS Code's
 extensions (those in `modules/features/desktop/home/default.nix` come from
 nixpkgs, others from its marketplace) can download and run native binaries, as on other distros
-(nix-ld lets programs not built for NixOS run on every host). Treat
+(nix-ld lets programs not built for NixOS run with `local.development`). Treat
 extensions and apps with the same trust as any program you run.
 
 ## Flatpak

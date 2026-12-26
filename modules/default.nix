@@ -7,8 +7,10 @@
   imports = [
     ./core
     ./features/desktop
+    ./features/development
     ./features/gaming
     ./features/server
     ./features/virtualisation
+    ./features/vpn
   ];
 }

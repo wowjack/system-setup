@@ -149,7 +149,7 @@ lib.mapAttrs' (
   # Every file under secrets/ is sops-encrypted (modules/core/secrets.nix).
   secrets-encrypted = featureSystems.minimal.config.system.build.secretsEncrypted;
 
-  # The WireGuard profile converter (modules/core/wireguard/nm_profile.py).
+  # The WireGuard profile converter (modules/features/vpn/nm_profile.py).
   wireguard-profile = import ./wireguard-profile.nix { inherit pkgs; };
 
   # utils/factorio-setup-symlinks.sh moves data and links it, and refuses conflicts.

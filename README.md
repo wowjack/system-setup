@@ -48,19 +48,20 @@ To work on this repository, `git add` new files before rebuilding:
 
 | Area | Contents |
 | --- | --- |
-| Shell | fish, Starship, fzf, zoxide, eza, direnv, tmux with sesh |
-| Command line | bat, btop, curl, fd, ffmpeg, neovim, ripgrep, tree, wget, Python + ipython, Claude Code |
-| Git | git, delta, lazygit, GitHub CLI |
-| Nix tools | nh, comma, nix-index, nix-ld |
-| System | Tailscale, NetworkManager with WireGuard VPN profiles, hourly and daily snapshots of `/home` |
+| Shell | fish, Starship, fzf, zoxide, eza, tmux with sesh |
+| Command line | bat, btop, curl, fd, git, neovim, ripgrep, tree, wget |
+| Nix tools | nh, comma, nix-index |
+| System | Tailscale, NetworkManager, hourly and daily snapshots of `/home` |
+| Development | Claude Code, GitHub CLI, lazygit, delta, direnv, Python + ipython, nix-ld, the SSH key |
 | Desktop | GNOME, Hyprland, Ghostty, Firefox, VS Code, Bitwarden |
 | Office | Obsidian, LibreOffice, TeX Live, Okular, Zotero |
 | Communication | Discord, Slack, Zoom |
-| Media | VLC, OBS Studio, EasyEffects, qBittorrent |
+| Media | VLC, OBS Studio, EasyEffects, qBittorrent, ffmpeg |
 | Gaming | Steam |
 | Virtualisation | rootless Docker, libvirt/QEMU, virt-manager |
+| VPN | WireGuard profiles |
 
-Everything from Desktop down is optional. Each host picks its features in
+Everything from Development down is optional. Each host picks its features in
 `hosts/<host>/default.nix` ([docs/features.md](docs/features.md)).
 
 ## Installing
@@ -80,7 +81,9 @@ Everything from Desktop down is optional. Each host picks its features in
    ```
 
 3. Reboot, log in as `user`, then commit and push the new
-   `hosts/<host>/hardware-configuration.nix` from `~/repos/system-setup`.
+   `hosts/<host>/hardware-configuration.nix` from `~/repos/system-setup`. On a
+   host without the development feature, copy the file to one that has it and
+   commit there.
 
 Details and what to do afterwards: [docs/installation.md](docs/installation.md).
 

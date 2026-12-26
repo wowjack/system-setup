@@ -1,5 +1,5 @@
-# VM test of the secrets setup (modules/core/secrets.nix, users.nix,
-# wireguard/, home/ssh.nix) with throwaway secrets made at build time, so no
+# VM test of the secrets setup (modules/core/secrets.nix, users.nix, and the SSH
+# key and VPN profiles of local.development and local.vpn) with throwaway secrets made at build time, so no
 # test key or test secret is stored in the repository. A second VM plays the
 # VPN provider's WireGuard server, so the tunnel carries real traffic. Needs KVM.
 {
@@ -46,6 +46,8 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "secrets";
+  # local.development allows an unfree package (nixpkgs.config).
+  node.pkgsReadOnly = false;
 
   # Stands in for a VPN provider's server: its endpoint address is not on the
   # local network, so like a real one it is reached through the default gateway.
@@ -72,9 +74,10 @@ pkgs.testers.runNixOSTest {
         sopsModule
         homeManagerModule
         ../modules/core/secrets.nix
-        ../modules/core/wireguard
         ../modules/core/users.nix
         ../modules/core/networking.nix
+        ../modules/features/development
+        ../modules/features/vpn
       ];
 
       # The gateway to the "internet", where the VPN server is (see nodes.server).
@@ -83,15 +86,19 @@ pkgs.testers.runNixOSTest {
         interface = "eth1";
       };
       # Only the part of the Home Manager config under test.
-      home-manager.users.user = lib.mkForce {
-        imports = [ ../modules/core/home/ssh.nix ];
-        home.stateVersion = "26.05";
-      };
+      home-manager.sharedModules = lib.mkForce [ ../modules/features/development/home/ssh.nix ];
+      home-manager.users.user.home.stateVersion = "26.05";
 
       sops.defaultSopsFile = lib.mkForce "${testSecrets}/secrets.yaml";
-      local.wireguardProfiles = lib.mkForce { wgtest = "${testSecrets}/wireguard/wgtest.conf"; };
+      local = {
+        development.enable = true;
+        vpn = {
+          enable = true;
+          profiles = lib.mkForce { wgtest = "${testSecrets}/wireguard/wgtest.conf"; };
+        };
+      };
       # The same system after the last profile is removed (`git rm`), to switch to.
-      specialisation.no-profiles.configuration.local.wireguardProfiles = lib.mkOverride 10 { };
+      specialisation.no-profiles.configuration.local.vpn.profiles = lib.mkOverride 10 { };
 
       virtualisation.fileSystems."/persist" = {
         device = "tmpfs";

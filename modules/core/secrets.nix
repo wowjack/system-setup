@@ -38,16 +38,6 @@ in
     secrets = {
       # Login password hash for `user` (modules/core/users.nix).
       user_password_hash.neededForUsers = true;
-      # SSH key pair, linked into ~/.ssh by home/ssh.nix. The public key is here
-      # too so its comment (user/host name) stays out of the public repository.
-      ssh_id_ed25519 = {
-        owner = "user";
-        mode = "0400";
-      };
-      ssh_id_ed25519_pub = {
-        owner = "user";
-        mode = "0444";
-      };
     };
   };
 

@@ -22,19 +22,18 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │     nix-index-database, disko, sops-nix, nix-flatpak modules; claude-code overlay
  │     modules/ ──────────────────────── every module, on every host
  │       ├─ core/ ────────────────────── always on
- │       │    ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, nix-ld, store optimisation
+ │       │    ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, store optimisation
  │       │    ├─ boot.nix              systemd-boot (10 entries, no editor)
  │       │    ├─ locale.nix            time zone (overridable), locale
  │       │    ├─ networking.nix        NetworkManager
  │       │    ├─ storage.nix           zram swap, btrfs scrub, snapper snapshots of /home
- │       │    ├─ secrets.nix           sops-nix: master key location, password + SSH key secrets
- │       │    ├─ wireguard/            VPN profiles from secrets/wireguard → NetworkManager
+ │       │    ├─ secrets.nix           sops-nix: master key location, login password
  │       │    ├─ tailscale.nix         Tailscale (with Tailscale SSH)
  │       │    ├─ users.nix             user `user`, Home Manager settings
  │       │    ├─ shell.nix             fish system integration, terminal descriptions
  │       │    └─ home/ ─────────────── Home Manager core for `user` (home-manager.sharedModules)
- │       │         shell.nix (bash → fish, prompt, direnv), tmux.nix + tmux.conf,
- │       │         git.nix, ssh.nix (~/.ssh → secrets), packages.nix (command-line tools)
+ │       │         shell.nix (bash → fish, prompt), tmux.nix + tmux.conf, git.nix,
+ │       │         packages.nix (command-line tools)
  │       └─ features/ ────────────────── off unless a host sets local.<feature>.enable
  │            ├─ desktop/              local.desktop: GDM + GNOME, PipeWire, Bluetooth
  │            │    ├─ home/            base desktop apps, font, GNOME dconf (gnome.nix),
@@ -42,9 +41,12 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │            │    ├─ hyprland/        local.desktop.hyprland: session, hyprlock PAM; home.nix
  │            │    ├─ apps.nix         local.desktop.apps.<group>: office, research, communication, media
  │            │    └─ flatpak.nix      local.desktop.flatpak: Flathub apps (services.flatpak.packages)
+ │            ├─ development/          local.development: SSH key secrets, nix-ld; home/: git identity
+ │            │                        and tools, ssh.nix (~/.ssh → secrets), direnv, Python, Claude Code
  │            ├─ gaming/               local.gaming: Steam
  │            ├─ server/               local.server: always on, recovers from freezes and failed boots
- │            └─ virtualisation/       local.virtualisation: rootless Docker, libvirt, virt-manager
+ │            ├─ virtualisation/       local.virtualisation: rootless Docker, libvirt, virt-manager
+ │            └─ vpn/                  local.vpn: profiles from secrets/wireguard → NetworkManager
  │     hosts/<host>/default.nix ──────── hostname, stateVersion, `local` feature switches
  │       ├─ disko.nix ───────────────── disk layout: ESP (+ swap) + btrfs subvolumes
  │       └─ power.nix, graphics.nix, … host hardware settings
@@ -102,14 +104,15 @@ docs/installation.md, "Adding a host".
 
 | Host | Release | Features | Notes |
 | --- | --- | --- | --- |
-| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), gaming, server, virtualisation | AMD; its disk layout is the one tested by `checks.disko-layout` |
-| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition |
+| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), development, gaming, server, virtualisation, VPN | AMD; its disk layout is the one tested by `checks.disko-layout` |
+| `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups, Flatpak), development, gaming, virtualisation, VPN | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition |
 
 ### Core and features (`modules/`)
 
 `modules/default.nix` imports everything, and the flake adds it to every
 system, so hosts never import modules. `modules/core/` is configuration every
-host gets, a headless server included. Each feature in `modules/features/`
+host gets, a headless server included: only what every machine needs, whatever
+it is for. Each feature in `modules/features/`
 declares `local.<feature>.enable` (off by default) and wraps all of its
 configuration in `lib.mkIf`:
 
@@ -204,7 +207,7 @@ the master key is in `/persist`.
 Before switching, list what currently lives on `/` (for example with
 `btrfs subvolume find-new`) to check nothing needed is missed.
 
-### Secrets (`secrets/`, `.sops.yaml`, `modules/core/secrets.nix`, `modules/core/wireguard/`, `modules/core/home/ssh.nix`)
+### Secrets (`secrets/`, `.sops.yaml`, `modules/core/secrets.nix`, `modules/features/development/`, `modules/features/vpn/`)
 
 Secrets are committed encrypted with sops, to one age public key
 (`.sops.yaml`). The matching private key, the master key, lives in the
@@ -220,14 +223,14 @@ sops-nix decrypts them during activation, on boot and on every switch:
   (`neededForUsers`) and becomes `user`'s password (`hashedPasswordFile`).
   Users are immutable (`users.mutableUsers = false`) so the same password
   applies on every machine.
-- `ssh_id_ed25519` / `ssh_id_ed25519_pub` go to `/run/secrets`, owned by
-  `user`. Home Manager links `~/.ssh/id_ed25519{,.pub}` to them. (sops-nix's
+- `ssh_id_ed25519` / `ssh_id_ed25519_pub` (`local.development`) go to
+  `/run/secrets`, owned by `user`. Home Manager links `~/.ssh/id_ed25519{,.pub}` to them. (sops-nix's
   own `path` option is not used for this: at boot it runs before `/home` is
   mounted.)
-- Each `secrets/wireguard/<name>.conf` is a binary secret.
+- Each `secrets/wireguard/<name>.conf` (`local.vpn`) is a binary secret.
   `wireguard-profiles.service` runs after NetworkManager, and again whenever a
   profile changes (`restartUnits`). It converts each file with
-  `wireguard/nm_profile.py`, which calls NetworkManager's own WireGuard
+  `vpn/nm_profile.py`, which calls NetworkManager's own WireGuard
   importer through libnm, then turns off autoconnect, sets a UUID derived from
   the name, makes the profile's DNS servers the only ones used while it is
   connected (negative `dns-priority`; otherwise the router's DNS server stays

@@ -28,8 +28,10 @@
       };
       flatpak.enable = true;
     };
+    development.enable = true;
     gaming.enable = true;
     virtualisation.enable = true;
+    vpn.enable = true;
   };
 
   # The NixOS release this machine was first installed with. It controls the

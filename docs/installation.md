@@ -53,12 +53,16 @@ Until its hardware file exists, the host has no `nixosConfigurations` entry;
    else cancels without changing anything.
 3. Reboot into the new system, log in as `user` with your usual password, then
    commit and push `hosts/<host>/hardware-configuration.nix` from
-   `~/repos/system-setup` (it contains no secrets).
+   `~/repos/system-setup` (it contains no secrets). The clone's remote is
+   GitHub over HTTPS, so sign in with `gh auth login` before pushing. A host
+   without `local.development` has neither `gh` nor your git identity: copy the
+   file to a machine that does, and commit it there.
 
 ## After installing
 
 - Clone `obsidian_notes` and open `obsidian_notes/notes` as the vault in Obsidian.
-- Sign in to GitHub's command-line tool: `gh auth login`.
+- Sign in to GitHub's command-line tool, on hosts with `local.development`:
+  `gh auth login`.
 
 ## What the installer does
 

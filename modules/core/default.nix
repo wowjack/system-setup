@@ -7,7 +7,6 @@
     ./networking.nix
     ./storage.nix
     ./secrets.nix
-    ./wireguard
     ./users.nix
     ./shell.nix
     ./tailscale.nix

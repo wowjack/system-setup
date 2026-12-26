@@ -1,5 +1,5 @@
 # Nix itself and its tooling
-# flakes, nh, comma, nix-ld, store hygiene, and the proprietary packages it installs.
+# flakes, nh, comma and store hygiene.
 {
   nix = {
     settings.experimental-features = [
@@ -37,15 +37,9 @@
   # print which packages provide it, and adds `nix-locate`.
   programs.nix-index-database.comma.enable = true;
 
-  # Lets programs built for other Linux distributions run: the server that VS
-  # Code's Remote-SSH installs here, tools that extensions or uv download, ...
-  programs.nix-ld.enable = true;
-
   # Proprietary packages must be allowed by name, so the configuration documents
   # every one installed. Each module lists the ones it installs in
   # `nixpkgs.config.allowUnfreePackages` (the lists are merged).
-  nixpkgs.config.allowUnfreePackages = [ "claude-code" ];
-
   nixpkgs.config.permittedInsecurePackages = [
 
   ];
