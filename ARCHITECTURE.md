@@ -22,7 +22,7 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │     nix-index-database, disko, sops-nix, nix-flatpak modules; claude-code overlay
  │     modules/ ──────────────────────── every module, on every host
  │       ├─ core/ ────────────────────── always on
- │       │    ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, store optimisation
+ │       │    ├─ nix.nix               flakes, nh (rebuilds, cleanup), comma, nix-ld, store optimisation
  │       │    ├─ boot.nix              systemd-boot (10 entries, no editor)
  │       │    ├─ locale.nix            time zone (overridable), locale
  │       │    ├─ networking.nix        NetworkManager
@@ -51,7 +51,7 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │     hosts/<host>/hardware-configuration.nix (generated on the machine)
  │   ]
  │
- │   secrets/ + .sops.yaml ───────────────── sops-encrypted secrets (README.md, "Secrets")
+ │   secrets/ + .sops.yaml ───────────────── sops-encrypted secrets (docs/secrets.md)
  │
  ├─ checks.x86_64-linux ── checks/ (run by `nix flake check`; see TESTING.md)
  ├─ packages.install ───── installer/: installs a host on a new machine (`nix run .#install`)
@@ -97,8 +97,8 @@ Settings that belong to one particular machine. Each host directory has:
 `nh os switch` picks the configuration by the running machine's hostname.
 `checks.nixos-eval-<host>` enforces it. Home Manager's `home.stateVersion` is
 the host's `system.stateVersion` (`modules/core/home/default.nix`), since both
-are installed together. Adding a host is described in README.md, "Adding a
-host".
+are installed together. Adding a host is described in
+docs/installation.md, "Adding a host".
 
 | Host | Release | Features | Notes |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ configuration in `lib.mkIf`:
 Adding a feature: create `modules/features/<name>/default.nix` following the
 pattern above, import it in `modules/default.nix`, switch it on in
 `checks/feature-host.nix` (the all-features stand-in host), and document it in
-README.md, "Choosing features for a host".
+docs/features.md and in README.md, "What's installed".
 
 ### Disk layout (`hosts/<host>/disko.nix`, `modules/core/storage.nix`)
 
@@ -320,8 +320,8 @@ shellchecks it at build time and puts disko, git, age, jq, util-linux and the
 NixOS install tools, all pinned by `flake.lock`, on its `PATH`;
 `nix-instantiate` and `udevadm` come from the live system). It is
 `packages.install`, run from the live ISO with
-`nix run github:wowjack/system-setup#install -- <host>`; README.md,
-"Installing", lists its steps. It runs in two phases:
+`nix run github:wowjack/system-setup#install -- <host>`;
+docs/installation.md lists its steps. It runs in two phases:
 
 1. **Checks, as any user, touching nothing:** clones the repository, finds
    `hosts/<host>`, checks its disk layout with `layout.nix`, and checks the
@@ -349,8 +349,8 @@ isn't used, because for LVM and ZFS members on the disk it removes the whole
 volume group or pool, which can span other disks. disko addresses the new
 partitions by GPT label, so the installer refuses while another disk has a
 partition with one of those labels. After disko, it checks that every new
-partition and every mount under `/mnt` is on the chosen disk. README.md, "How
-only the chosen disk is erased", has the full list of safeguards.
+partition and every mount under `/mnt` is on the chosen disk. docs/installation.md,
+"How only the chosen disk is erased", has the full list of safeguards.
 
 The repository is cloned rather than taken from the flake's own source because
 the installed system needs a git checkout (`nh os` and committing the new

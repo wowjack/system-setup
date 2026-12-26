@@ -1,4 +1,4 @@
-# The installer for a new machine (README.md, "Installing on a new machine"):
+# The installer for a new machine (docs/installation.md):
 # `nix run .#install -- <host>`. Every tool it runs is pinned by flake.lock.
 # The NixOS install tools are an argument so checks/installer-disks.nix can
 # replace them with stubs.

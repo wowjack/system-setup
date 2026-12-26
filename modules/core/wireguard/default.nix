@@ -1,6 +1,6 @@
 # WireGuard VPN profiles for NetworkManager. Each profile is a wg-quick .conf
 # file (as downloaded from the VPN provider), stored sops-encrypted in
-# secrets/wireguard/<name>.conf (see README.md, "Secrets").
+# secrets/wireguard/<name>.conf (see docs/secrets.md).
 #
 # On boot and whenever a profile changes, each one is decrypted, converted by
 # NetworkManager's own WireGuard importer (./nm_profile.py) and loaded as an

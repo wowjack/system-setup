@@ -187,7 +187,7 @@ in
       -- still among the held modifiers, hence "SUPER +". Hyprland disables
       -- ("shadows") a binding for a key that is still held once another key is used
       -- meanwhile, so Super+<key> doesn't open the launcher. Super+mouse sometimes
-      -- still does (README.md, "Problems").
+      -- still does (docs/hyprland.md).
       hl.bind("SUPER + Super_L", hl.dsp.exec_cmd(launcher), { release = true })
       hl.bind("SUPER + A", hl.dsp.exec_cmd(launcher))                   -- GNOME: show apps
       hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd(terminal))

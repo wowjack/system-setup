@@ -1,4 +1,4 @@
-# Secrets, stored sops-encrypted in secrets/ (see README.md, "Secrets").
+# Secrets, stored sops-encrypted in secrets/ (see docs/secrets.md).
 # On boot and on every switch, sops-nix decrypts them into /run/secrets (kept
 # in RAM, never on disk) with the master age key. That key is never in this
 # repository: it is copied from the password manager to the path below.

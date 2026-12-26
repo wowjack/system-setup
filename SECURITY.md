@@ -7,12 +7,12 @@ Security-relevant parts of this configuration and their risks.
 Everything Nix evaluates ends up in `/nix/store`, which every user on the
 machine can read. Secrets therefore never appear as plain Nix values. They are
 stored sops-encrypted in `secrets/` (age encryption, one master key) and
-decrypted on the machine by sops-nix (README.md, "Secrets").
+decrypted on the machine by sops-nix (docs/secrets.md).
 
 - **The master key opens everything.** Every secret, on every machine, is
   encrypted to the one age key in Bitwarden. Whoever has it can read all of
   them, including the copies in the public git history forever. Replacing the
-  key (README.md) protects future versions only; after a leak, the secrets
+  key (docs/secrets.md) protects future versions only; after a leak, the secrets
   themselves have to be changed.
 - **Where the key is on disk.** `/persist/sops/age/keys.txt`, root-only. The
   disk is not encrypted (see [Disk](#disk)), so physical access to any one
@@ -83,7 +83,7 @@ open: the GNOME module enables Avahi so the machine and others on the LAN
   partitions labelled like the new layout's (disko finds partitions by
   label). It erases the disk itself instead of disko's `destroy` mode, which
   removes whole LVM volume groups and ZFS pools that may span other disks.
-  See README.md, "How only the chosen disk is erased".
+  See docs/installation.md, "How only the chosen disk is erased".
 - **No encryption.** The disk is not encrypted (a deliberate choice), so
   anyone with physical access to the disk or machine can read all data on it,
   including `/home` and saved Wi-Fi/VPN credentials.
@@ -111,7 +111,8 @@ The Debian setup ran apps as Flatpaks. Here most come from nixpkgs and run
 unsandboxed with full access to your home directory and session. That applies
 to Discord, Slack, Zoom, Steam, Obsidian, VS Code and the rest. VS Code's
 extensions (those in `modules/features/desktop/home/default.nix` come from
-nixpkgs, others from its marketplace) can download and run native binaries, as on other distros. Treat
+nixpkgs, others from its marketplace) can download and run native binaries, as on other distros
+(nix-ld lets programs not built for NixOS run on every host). Treat
 extensions and apps with the same trust as any program you run.
 
 ## Flatpak

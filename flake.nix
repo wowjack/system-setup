@@ -73,7 +73,7 @@
           ++ hostModules;
         };
 
-      # The installer for a new machine (README.md, "Installing on a new machine").
+      # The installer for a new machine (docs/installation.md).
       installer = import ./installer {
         inherit pkgs;
         inherit (disko.packages.${system}) disko;
@@ -87,7 +87,7 @@
         ];
 
       # A host's hardware configuration is generated on the machine by
-      # nixos-generate-config (see README.md). Until it exists (and is `git add`ed:
+      # nixos-generate-config (see docs/installation.md). Until it exists (and is `git add`ed:
       # flakes ignore untracked files) the host deliberately has no configuration,
       # so a system with made-up hardware can't be built.
       installedHosts = builtins.filter (
@@ -113,7 +113,7 @@
         featureSystems = import ./checks/feature-host.nix { inherit mkNixos; };
       };
 
-      # `nix run .#install -- <host>` on a new machine's live ISO (see README.md).
+      # `nix run .#install -- <host>` on a new machine's live ISO (see docs/installation.md).
       packages.${system}.install = installer;
 
       formatter.${system} = pkgs.nixfmt-tree;
@@ -126,7 +126,7 @@
           deadnix
           nil
           ruff
-          # Encrypting and editing secrets/ (README.md, "Secrets").
+          # Encrypting and editing secrets/ (docs/secrets.md).
           sops
           age
           mkpasswd

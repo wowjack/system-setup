@@ -41,7 +41,7 @@ access, but without the sandbox some builds then fail Nix's purity check
 
 | Check | What it verifies |
 | --- | --- |
-| `nixosConfigurations.*` | `nix flake check` evaluates every defined system. A host's configuration only exists once its hardware file is committed (see README). |
+| `nixosConfigurations.*` | `nix flake check` evaluates every defined system. A host's configuration only exists once its hardware file is committed (see docs/installation.md). |
 | `checks.nixos-eval-<host>` | One per host in `hosts` (`flake.nix`). Evaluates the host's complete system (all NixOS and Home Manager modules, assertions, and every package's derivation) against `checks/stub-hardware.nix`, without building it. Catches option typos, type errors, removed or renamed options, and unfree packages missing from the allowlist. Also instantiates disko's partitioning script for `hosts/<host>/disko.nix`, both through the NixOS module and through disko's CLI exactly as the installer runs it (`format,mount`; the CLI passes extra arguments to the file). Asserts that the installer accepts the layout (`installer/layout.nix`: one disk, no device path of its own, no LVM/RAID/ZFS/encryption) and that the partition labels it expects are the ones disko's NixOS module computes. Fails if the host's `networking.hostName` isn't its directory name (`nh os switch` picks the configuration by hostname). Works before the host's real hardware file exists. |
 | `checks.nixos-eval-minimal` | The same evaluation for a stand-in host with no optional feature (`checks/feature-host.nix`), like a headless server: the core works on its own and depends on no feature. |
 | `checks.nixos-eval-all-features` | The same for a stand-in host with every feature switched on, so each feature is evaluated even when no real host uses it. |
@@ -90,9 +90,9 @@ apps bound to it, so that is not a usable "only some apps" mode.
   doesn't build or download them. `nh os build` does that on the real machine.
   Packages missing from the binary cache, such as the proprietary ones, are
   built locally at that point, so a broken one only shows up then (VS Code
-  1.144.0 did; see README.md, "Problems").
+  1.144.0 did).
 - **Runtime behaviour.** Booting, GDM sessions, Hyprland keybindings (e.g.
-  tapping Super; see README.md, "Problems"), the waybar layout and the
+  tapping Super; see docs/hyprland.md), the waybar layout and the
   idle/lock timing are not exercised.
   Try changes with `nh os test`: it activates the new configuration without
   creating a boot entry, so a reboot undoes it.
@@ -115,7 +115,7 @@ apps bound to it, so that is not a usable "only some apps" mode.
   only tested by installing. To try it without a real
   machine, make a VM on a host with `local.virtualisation` (virt-manager): a
   blank 60 GB disk and the host release's graphical ISO, then run the
-  installer as in README.md, with `--branch <branch>` for unmerged changes.
+  installer as in docs/installation.md, with `--branch <branch>` for unmerged changes.
   Don't push the hardware file it generates for the VM.
 - **Hardware.** `hardware-configuration.nix` is machine-generated and only
   evaluated once it exists. The disk layout test boots a minimal system, not

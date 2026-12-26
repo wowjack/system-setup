@@ -9,7 +9,7 @@
 }:
 let
   # An age key, a password hash, an SSH key pair and a WireGuard profile,
-  # encrypted the same way as the real ones (README.md, "Secrets").
+  # encrypted the same way as the real ones (docs/secrets.md).
   testSecrets =
     pkgs.runCommand "test-secrets"
       {

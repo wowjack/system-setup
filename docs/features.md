@@ -1,0 +1,78 @@
+# Features
+
+What each host gets, and where it is configured.
+
+## Choosing features for a host
+
+Everything in `modules/core/` applies to every host: Nix tooling, boot loader,
+locale, NetworkManager, storage services, secrets and VPN profiles, Tailscale,
+the user account, and the user's shell, tmux, git, SSH keys and command-line tools.
+A host switches on the rest in the `local` block of its
+`hosts/<host>/default.nix`; all are off unless set:
+
+```nix
+local = {
+  desktop = {
+    enable = true;            # GDM + GNOME, audio, Bluetooth, Ghostty, Firefox, VS Code, Bitwarden
+    hyprland.enable = true;   # Hyprland session next to GNOME
+    apps = {
+      office.enable = true;         # Obsidian, LibreOffice, TeX Live, Okular
+      research.enable = true;       # Zotero
+      communication.enable = true;  # Discord, Slack, Zoom
+      media.enable = true;          # VLC, OBS Studio, EasyEffects, qBittorrent
+    };
+    flatpak.enable = true;    # Flathub apps listed in services.flatpak.packages
+  };
+  gaming.enable = true;           # Steam
+  server.enable = true;           # always on: never sleeps, recovers from freezes and failed boots
+  virtualisation.enable = true;   # rootless Docker, libvirt/QEMU, virt-manager
+};
+```
+
+A headless server sets only `server.enable`. The role can move to another
+machine by switching it on there and off here. Everything under `desktop` needs
+`desktop.enable`; evaluation fails otherwise. Switching a feature off removes
+both its system and its user configuration on the next switch. To add a
+feature, see "Core and features" in [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## What is configured where
+
+Every host (`modules/core/`):
+
+| Area | Where | Contents |
+| --- | --- | --- |
+| Nix tooling | `modules/core/nix.nix` | nh, comma, nix-index (command-not-found, `nix-locate`), nix-ld (runs programs built for other distributions, e.g. the VS Code Remote-SSH server) |
+| Boot, locale, network | `modules/core/boot.nix`, `locale.nix`, `networking.nix`, `tailscale.nix` | systemd-boot, America/Denver + en_US.UTF-8, NetworkManager, Tailscale (with Tailscale SSH) |
+| Secrets | `modules/core/secrets.nix`, `modules/core/wireguard/`, `modules/core/home/ssh.nix` | sops-nix: login password, SSH key pair, WireGuard VPN profiles (see [secrets.md](secrets.md)) |
+| Storage | `hosts/<host>/disko.nix`, `modules/core/storage.nix` | btrfs subvolumes (zstd compression, noatime), zram + disk swap, monthly scrub, hourly/daily snapper snapshots of /home |
+| Command-line tools | `modules/core/home/packages.nix` | bat, btop, curl, fd, ffmpeg, neovim, ripgrep, tree, wget, Python + ipython, Claude Code |
+| Shell | `modules/core/shell.nix`, `modules/core/home/shell.nix` | fish (started from bash), Starship prompt, fzf, zoxide, eza, direnv + nix-direnv |
+| tmux | `modules/core/home/tmux.nix`, `tmux.conf` | tmux, session restore (resurrect, continuum), project switcher (sesh) |
+| Git | `modules/core/home/git.nix` | git identity, delta (diffs), lazygit, GitHub CLI |
+
+Optional (`modules/features/`):
+
+| Area | Where | Contents |
+| --- | --- | --- |
+| Desktop | `desktop/default.nix`, `desktop/home/` | GDM, GNOME, Bluetooth, PipeWire; Ghostty, Firefox, VS Code and its extensions, Bitwarden, Extension Manager, RobotoMono Nerd Font |
+| GNOME settings | `desktop/home/gnome.nix` | dark style, blue accent, RobotoMono Nerd Font, wallpaper, Nautilus, input |
+| Hyprland | `desktop/hyprland/` | see [hyprland.md](hyprland.md) |
+| App groups | `desktop/apps.nix` | office: Obsidian, LibreOffice, TeX Live (medium), Okular; research: Zotero; communication: Discord, Slack, Zoom; media: VLC, OBS, EasyEffects, qBittorrent |
+| Flatpak | `desktop/flatpak.nix` | Flatpak + Flathub, weekly app updates; apps per host |
+| Gaming | `gaming/` | Steam |
+| Server | `server/` | never sleeps, no Wi-Fi power saving, restarts after a freeze, falls back to an older generation after 3 failed boots |
+| Virtualisation | `virtualisation/` | rootless Docker, libvirt/QEMU/KVM, virt-manager |
+
+## Flatpak apps
+
+Flatpak apps are for what nixpkgs can't provide safely; list them by Flathub
+ID: `services.flatpak.packages = [ "org.zotero.Zotero" ];`. They are installed
+(and ones removed from the list uninstalled) on the next switch and updated
+weekly. They are not pinned by `flake.lock` and not rolled back
+([SECURITY.md](../SECURITY.md#flatpak)).
+
+Zotero from nixpkgs can't be used on NixOS 26.11: it bundles Firefox ESR
+140, which is past its end of life and refused as insecure. Both hosts
+install it from Flathub instead. When nixpkgs' Zotero moves to a supported
+Firefox, switch them to `local.desktop.apps.research` (also re-enable it in
+`checks/feature-host.nix`) and drop the Flatpak.

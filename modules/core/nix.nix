@@ -1,5 +1,5 @@
 # Nix itself and its tooling
-# flakes, nh, comma, store hygiene, and the proprietary packages it installs.
+# flakes, nh, comma, nix-ld, store hygiene, and the proprietary packages it installs.
 {
   nix = {
     settings.experimental-features = [
@@ -19,7 +19,7 @@
   # only use sudo to activate.
   programs.nh = {
     enable = true;
-    # Where README.md says to clone this repository; lets nh run from any directory.
+    # Where the installer puts this repository; lets nh run from any directory.
     flake = "/home/user/repos/system-setup";
     # Weekly cleanup of old generations (system and Home Manager) and unreferenced
     # store paths, so the store doesn't grow forever. Keeps the last 14 days of
@@ -36,6 +36,10 @@
   # The nix-index-database module (flake.nix) also makes an unknown command
   # print which packages provide it, and adds `nix-locate`.
   programs.nix-index-database.comma.enable = true;
+
+  # Lets programs built for other Linux distributions run: the server that VS
+  # Code's Remote-SSH installs here, tools that extensions or uv download, ...
+  programs.nix-ld.enable = true;
 
   # Proprietary packages must be allowed by name, so the configuration documents
   # every one installed. Each module lists the ones it installs in

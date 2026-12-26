@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Installs a host of this repository on a new machine, from a NixOS live ISO
-# (README.md, "Installing on a new machine"). Run as root:
+# (docs/installation.md). Run as root:
 #
 #   nix --extra-experimental-features "nix-command flakes" \
 #     run github:wowjack/system-setup#install -- <host>
@@ -76,7 +76,7 @@ if [[ -n "$branch" ]]; then clone_args+=(--branch "$branch"); fi
 git clone "${clone_args[@]}" -- "$repo" "$clone" || die "could not clone $repo"
 
 [[ -f "$clone/hosts/$host/default.nix" ]] ||
-  die "hosts/$host doesn't exist in $repo: add the host first (README.md, \"Adding a host\")"
+  die "hosts/$host doesn't exist in $repo: add the host first (docs/installation.md, \"Adding a host\")"
 
 # The disk layout may only reach the one disk the installer is given
 # (installer/layout.nix, whose path the wrapper puts in INSTALLER_LAYOUT_CHECK).

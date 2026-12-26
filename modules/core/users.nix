@@ -3,7 +3,7 @@
 {
   # Accounts and passwords come only from this configuration: `passwd` changes
   # are overwritten on the next switch. To change the password, change its hash
-  # in secrets/secrets.yaml (see README.md, "Secrets").
+  # in secrets/secrets.yaml (see docs/secrets.md).
   users.mutableUsers = false;
 
   users.users.user = {
