@@ -8,6 +8,7 @@
     ./core
     ./features/desktop
     ./features/gaming
+    ./features/server
     ./features/virtualisation
   ];
 }

@@ -9,6 +9,7 @@
     ./secrets.nix
     ./wireguard
     ./users.nix
+    ./shell.nix
     ./tailscale.nix
   ];
 

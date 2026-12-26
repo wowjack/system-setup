@@ -54,6 +54,7 @@ access, but without the sandbox some builds then fail Nix's purity check
 | `checks.hyprland-session-services-<system>` | One per system with `local.desktop.hyprland`. Every Home Manager user service started by `hyprland-session.target` is started by nothing else, so none of them can run in GNOME. |
 | `checks.installer` | Runs `installer/install.sh` without root against a throwaway repository whose `.sops.yaml` holds the public half of a throwaway age key. A malformed command line prints the usage; an unknown host, a wrong key, a string that isn't an age key and an empty key are each refused. So are disk layouts that could reach other disks, before the key is asked for: two disks, a fixed device path, a device path among a filesystem's arguments, an LVM volume group, and an encrypted partition; a layout file that doesn't evaluate is refused too. The right key gets through every check and stops at "must run as root", before any disk is listed, and is never printed. Was shown to fail when the key comparison was disabled. (Where builds run as root, the right-key case is skipped: it would go on to list the disks.) The script is also shellchecked when it is built (`writeShellApplication`). |
 | `checks.installer-disks` | VM test of the installer's disk handling, with three disks: the VM's root disk (`vda`, in use), `vdb` holding an old install, and `vdc` holding data that must survive. disko is a stub that checks its arguments and runs disko's real `format,mount` script for `vdb`; the NixOS install tools are stubs that record their arguments. Checks that the disk in use (and a mounted `vdc`) is listed but can't be chosen; that the chosen disk's details are shown; that `no`, `yes`, `VDB`, `/dev/vdb`, an empty answer and an invalid number all cancel; that a partition on `vdc` with one of the new layout's labels stops the installer; and that in each of those cases neither disk changed (checksums) and disko never ran. Finally, confirmed by name: `vdc` is byte-for-byte unchanged, the old install on `vdb` is gone, every new partition and every mount under `/mnt` is on `vdb`, the key is at `/mnt/persist/sops/age/keys.txt` with mode 0600, the hardware file is tracked and `nixos-install` got the right flake. The key is never printed. Each of these was shown to fail by a deliberately broken installer: the label check removed, `yes` accepted as confirmation, partitions of every disk erased, and mounted disks allowed. The test also found that QEMU's 4 KB floppy drive was offered as a disk, hence the 1 GiB minimum. |
+| `checks.shell` | Runs the generated shell and tmux configuration in a throwaway home directory. A login shell becomes fish without errors, while `bash` started from fish, `bash --norc` and `bash -c` stay bash. `tmux.conf` is loaded from the checkout's path without errors, sessions are saved automatically, and a session comes back in its directory after the tmux server is killed. The plugins run from copies with patched `#!` lines, because the build sandbox has no `/usr/bin/env`. |
 | `checks.factorio-symlinks` | Runs `utils/factorio-setup-symlinks.sh` in a throwaway home directory: the first run moves the game's data to `~/.factorio` and links it back, a second run changes nothing, a reinstalled game gets linked, and data in both places or a symlink to elsewhere stops the script before anything changes. |
 | `checks.lint` | `nixfmt --check`, `statix` (anti-patterns; `statix.toml` disables only the repeated-keys rule), `deadnix` (unused code), `ruff check` + `ruff format --check` on all Python files, and `shellcheck` on all shell scripts. The machine-generated `hosts/*/hardware-configuration.nix` files are excluded from the Nix linters. |
 
@@ -68,7 +69,9 @@ converter without DNS priority (`wireguard-profile`, and the DNS subtest of
 `secrets`), the WireGuard service removed together with its last profile (the
 last subtest of `secrets`), waybar without its `WantedBy` override
 (`hyprland-session-services`), and the old delete-then-link Factorio script
-(`factorio-symlinks`). `lint` was shown to pass with `nixos-generate-config`'s
+(`factorio-symlinks`). `shell` was shown to fail on an invalid tmux option, on a `tmux.conf` that sets
+`status-right` (which stops the automatic saving), and without the switch to fish.
+`lint` was shown to pass with `nixos-generate-config`'s
 real output as the hardware file. When hosts were introduced, `nixos-eval-desktop` (the desktop host's former name)
 was shown to fail on a host whose `networking.hostName` didn't match its
 directory, and a host without a hardware file was shown to get no
@@ -93,6 +96,11 @@ apps bound to it, so that is not a usable "only some apps" mode.
   idle/lock timing are not exercised.
   Try changes with `nh os test`: it activates the new configuration without
   creating a boot entry, so a reboot undoes it.
+- **The server role.** `local.server` is only evaluated. That the watchdog
+  restarts a frozen machine and that a failing generation is skipped is not
+  tested. `systemctl show -p RuntimeWatchdogUSec` shows whether the watchdog is on.
+- **Terminals.** Ghostty itself, clipboard support over SSH and the sesh picker
+  are not tested.
 - **Real secrets and the real VPN.** The checks use throwaway secrets. Whether
   your master key decrypts the real files, and whether a Proton server accepts
   your profiles, is only known on the machine.

@@ -14,14 +14,14 @@ core configuration (`modules/core/`) and picks optional features
 
 Everything in `modules/core/` applies to every host: Nix tooling, boot loader,
 locale, NetworkManager, storage services, secrets and VPN profiles, Tailscale,
-the user account, and the user's shell, git, SSH keys and command-line tools.
+the user account, and the user's shell, tmux, git, SSH keys and command-line tools.
 A host switches on the rest in the `local` block of its
 `hosts/<host>/default.nix`; all are off unless set:
 
 ```nix
 local = {
   desktop = {
-    enable = true;            # GDM + GNOME, audio, Bluetooth, Firefox, VS Code, Bitwarden
+    enable = true;            # GDM + GNOME, audio, Bluetooth, Ghostty, Firefox, VS Code, Bitwarden
     hyprland.enable = true;   # Hyprland session next to GNOME
     apps = {
       office.enable = true;         # Obsidian, LibreOffice, TeX Live, Okular
@@ -32,11 +32,13 @@ local = {
     flatpak.enable = true;    # Flathub apps listed in services.flatpak.packages
   };
   gaming.enable = true;           # Steam
+  server.enable = true;           # always on: never sleeps, recovers from freezes and failed boots
   virtualisation.enable = true;   # rootless Docker, libvirt/QEMU, virt-manager
 };
 ```
 
-A headless server sets none of them. Everything under `desktop` needs
+A headless server sets only `server.enable`. The role can move to another
+machine by switching it on there and off here. Everything under `desktop` needs
 `desktop.enable`; evaluation fails otherwise. Switching a feature off removes
 both its system and its user configuration on the next switch. To add a
 feature, see "Core and features" in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -71,6 +73,7 @@ for the first switch after a host is renamed.
 | Free disk space now                                         | `nh clean all --keep-since 14d --keep 5 --keep-one` (also runs weekly)                            |
 | Run all checks                                              | `nix flake check`                                                                                 |
 | Build one check (e.g. evaluate one host)                    | `nix build .#checks.x86_64-linux.<check>`, e.g. `nixos-eval-jack-desktop-1`                       |
+| Update firmware                                             | `fwupdmgr refresh && fwupdmgr update`                                                             |
 | Format the Nix files                                        | `nix fmt`                                                                                         |
 | Development shell (formatter, linters, Nix language server, sops) | `nix develop`, or `direnv allow` once                                                        |
 
@@ -78,6 +81,40 @@ for the first switch after a host is renamed.
 reads this repository as root. Before switching, it shows which packages will
 be added, removed or upgraded. Flakes only see files tracked by git: `git add`
 new files before rebuilding.
+
+## Terminal
+
+Interactive shells are [fish](https://fishshell.com/docs/current/tutorial.html).
+bash is still the login shell and starts it, so if fish ever breaks, log in with
+`ssh -t <host> bash --norc`.
+
+| Keys or command | What it does |
+| --- | --- |
+| Ctrl+R / Ctrl+T / Alt+C | Search the command history / files / directories (fzf) |
+| `z <part of a path>`, `zi` | Jump to a directory you've been in before / pick one |
+| `ls`, `ll`, `la`, `lt` | eza: list, details, hidden files, tree |
+| `rg <text>`, `fd <name>`, `bat <file>` | Search in files, find files, show a file with highlighting |
+| `lg` | lazygit, for the repository you are in |
+| `gh pr create`, `gh pr checkout <n>`, … | GitHub from the terminal |
+
+In tmux, the prefix is Ctrl+B:
+
+| Keys or command | What it does |
+| --- | --- |
+| prefix, S (or `s` outside tmux) | Pick a session or directory to work in (sesh); Ctrl+D ends the selected session |
+| prefix, D | Detach; everything keeps running. `tmux attach` comes back |
+| prefix, Shift+R | Reload `tmux.conf` after editing it |
+| prefix, Ctrl+S / prefix, Ctrl+R | Save / restore all sessions by hand |
+
+Sessions are saved every 15 minutes and restored when tmux first starts after a
+reboot: their windows, panes and directories. Of the programs in them, only a few
+simple ones (such as nvim, less and man) are started again.
+
+tmux's settings are in `modules/core/home/tmux.conf`, read directly from
+`~/repos/system-setup`: edits need a reload, not a rebuild, and are undone with
+git, not `nh os rollback`. Copied text reaches the clipboard of the computer you
+connect from if its terminal supports OSC 52; everything else works in any
+terminal.
 
 ## Installing on a new machine
 
@@ -202,8 +239,7 @@ state of the current branch.
 ### Finishing checklist
 
 - Clone `obsidian_notes` and open `obsidian_notes/notes` as the vault in Obsidian.
-- In VS Code, install the *direnv* extension (`mkhl.direnv`) so the editor
-  sees each project's devShell.
+- Sign in to GitHub's command-line tool: `gh auth login`.
 
 ## Secrets
 
@@ -331,8 +367,6 @@ direnv allow   # trust this .envrc; repeat after you edit it
 
 ## What's installed
 
-| Area           | Where                              | Contents                                                                                                                                              |
-| -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 Every host (`modules/core/`):
 
 | Area | Where | Contents |
@@ -341,19 +375,22 @@ Every host (`modules/core/`):
 | Boot, locale, network | `modules/core/boot.nix`, `locale.nix`, `networking.nix`, `tailscale.nix` | systemd-boot, America/Denver + en_US.UTF-8, NetworkManager, Tailscale (with Tailscale SSH) |
 | Secrets | `modules/core/secrets.nix`, `modules/core/wireguard/`, `modules/core/home/ssh.nix` | sops-nix: login password, SSH key pair, WireGuard VPN profiles (see [Secrets](#secrets)) |
 | Storage | `hosts/<host>/disko.nix`, `modules/core/storage.nix` | btrfs subvolumes (zstd compression, noatime), zram + disk swap, monthly scrub, hourly/daily snapper snapshots of /home |
-| Terminal | `modules/core/home/packages.nix` | btop, curl, wget, tree, tmux, neovim, ffmpeg, Python + ipython, Claude Code |
-| Shell and git | `modules/core/home/shell.nix`, `git.nix` | bash, direnv + nix-direnv, git identity |
+| Command-line tools | `modules/core/home/packages.nix` | bat, btop, curl, fd, ffmpeg, neovim, ripgrep, tree, wget, Python + ipython, Claude Code |
+| Shell | `modules/core/shell.nix`, `modules/core/home/shell.nix` | fish (started from bash), Starship prompt, fzf, zoxide, eza, direnv + nix-direnv |
+| tmux | `modules/core/home/tmux.nix`, `tmux.conf` | tmux, session restore (resurrect, continuum), project switcher (sesh) |
+| Git | `modules/core/home/git.nix` | git identity, delta (diffs), lazygit, GitHub CLI |
 
 Optional (`modules/features/`, see [Choosing features for a host](#choosing-features-for-a-host)):
 
 | Area | Where | Contents |
 | --- | --- | --- |
-| Desktop | `desktop/default.nix`, `desktop/home/` | GDM, GNOME, Bluetooth, PipeWire; Firefox, VS Code, Bitwarden, Extension Manager, RobotoMono Nerd Font |
+| Desktop | `desktop/default.nix`, `desktop/home/` | GDM, GNOME, Bluetooth, PipeWire; Ghostty, Firefox, VS Code and its extensions, Bitwarden, Extension Manager, RobotoMono Nerd Font |
 | GNOME settings | `desktop/home/gnome.nix` | dark style, blue accent, RobotoMono Nerd Font, wallpaper, Nautilus, input |
 | Hyprland | `desktop/hyprland/` | see below |
 | App groups | `desktop/apps.nix` | office: Obsidian, LibreOffice, TeX Live (medium), Okular; research: Zotero; communication: Discord, Slack, Zoom; media: VLC, OBS, EasyEffects, qBittorrent |
 | Flatpak | `desktop/flatpak.nix` | Flatpak + Flathub, weekly app updates; apps per host |
 | Gaming | `gaming/` | Steam |
+| Server | `server/` | never sleeps, no Wi-Fi power saving, restarts after a freeze, falls back to an older generation after 3 failed boots |
 | Virtualisation | `virtualisation/` | rootless Docker, libvirt/QEMU/KVM, virt-manager |
 
 ### Hyprland session
@@ -395,14 +432,14 @@ Standalone helper scripts that aren't part of the system configuration live in
 
 | Script | Purpose |
 | --- | --- |
+| `flake-setup <directory>` | Starts a project with a devShell: creates the directory if needed, with an `.envrc` and an empty `flake.nix` (existing ones are kept). Add packages to it, then `direnv allow`. |
 | `factorio-setup-symlinks.sh` | For a standalone Factorio install in `~/factorio`: moves its `config`, `mods`, `saves` and player-data files into `~/.factorio` and leaves symlinks in their place, so the data survives reinstalling the game. Run it again after a reinstall to link the kept data into the new install. It never deletes anything: if an item exists in both places (or is a symlink to somewhere else), it lists it and exits before changing anything; keep one copy and run it again. The standalone build is a generic Linux binary; on NixOS run it with `steam-run ~/factorio/bin/x64/factorio`. |
 
 ## Problems
 
-- Waybar workspace buttons can't be clicked. Waybar 0.15 switches
-  workspaces with pre-Lua `hyprctl dispatch` syntax, which Hyprland 0.55
-  rejects when its config is in Lua. The buttons show workspaces; switch with
-  the keyboard.
+- Clicking Waybar's workspace buttons didn't work with Waybar 0.15, which didn't
+  support Hyprland's Lua config. Waybar 0.16, now installed, has code for it,
+  but it hasn't been tried yet.
 - Having a dedicated gpu and iGPU sometimes confuses hyprland. If this happens, either
   disable the iGPU or point Hyprland at the right card
 - Releasing Super after Super+scroll or Super+click sometimes opens the

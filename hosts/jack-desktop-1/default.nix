@@ -6,7 +6,6 @@
 { pkgs, ... }:
 {
   imports = [
-    ./power.nix
     # The disk is only chosen (and erased) when installing; afterwards filesystems
     # are found by partition label, so this device path is never used.
     (import ./disko.nix { device = "/dev/disk/by-id/chosen-at-install"; })
@@ -27,10 +26,14 @@
       flatpak.enable = true;
     };
     gaming.enable = true;
+    server.enable = true;
     virtualisation.enable = true;
   };
 
   services.flatpak.packages = [ "org.zotero.Zotero" ];
+
+  # `fwupdmgr refresh && fwupdmgr update` installs firmware updates.
+  services.fwupd.enable = true;
 
   # GPU monitor for this machine's AMD graphics card.
   home-manager.users.user.home.packages = [ pkgs.amdgpu_top ];

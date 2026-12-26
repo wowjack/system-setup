@@ -139,6 +139,13 @@ lib.mapAttrs' (
   # profiles (VM test; needs KVM).
   secrets = import ./secrets.nix { inherit pkgs sopsModule homeManagerModule; };
 
+  # Login shells become fish, and tmux loads its configuration and restores sessions.
+  shell = import ./shell.nix {
+    pkgs = featureSystems.all-features.pkgs;
+    home = homeOf featureSystems.all-features;
+    checkout = featureSystems.all-features.config.programs.nh.flake;
+  };
+
   # Every file under secrets/ is sops-encrypted (modules/core/secrets.nix).
   secrets-encrypted = featureSystems.minimal.config.system.build.secretsEncrypted;
 

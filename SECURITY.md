@@ -110,7 +110,8 @@ end-of-life) are refused the same way; none are permitted.
 The Debian setup ran apps as Flatpaks. Here most come from nixpkgs and run
 unsandboxed with full access to your home directory and session. That applies
 to Discord, Slack, Zoom, Steam, Obsidian, VS Code and the rest. VS Code's
-extensions can download and run native binaries, as on other distros. Treat
+extensions (those in `modules/features/desktop/home/default.nix` come from
+nixpkgs, others from its marketplace) can download and run native binaries, as on other distros. Treat
 extensions and apps with the same trust as any program you run.
 
 ## Flatpak
@@ -153,6 +154,18 @@ of life.
   Unfree packages are fetched from their vendors' URLs and hash-checked by
   nixpkgs.
 
+## Terminal
+
+- **Clipboard.** tmux lets programs running in it set the clipboard of the
+  computer you connect from (`set-clipboard on` in `modules/core/home/tmux.conf`),
+  so output from an untrusted program or file could replace what you paste
+  next. They can't read it. `set-clipboard external` limits this to text copied
+  in tmux itself.
+- **Saved sessions.** tmux's session list (directories, window names and running
+  command lines, not output) is saved in `~/.local/share/tmux/resurrect`.
+- **GitHub token.** After `gh auth login`, any program running as `user` can use
+  the token.
+
 ## Screen locking
 
 GNOME locks the screen itself. In the Hyprland session, hypridle locks with
@@ -164,6 +177,9 @@ hosts with a fingerprint reader (`services.fprintd`), hyprlock accepts only the
 password; the fingerprint works for GDM and sudo.
 
 ## Rollback window
+
+On hosts with `local.server`, a generation that fails to boot 3 times is skipped
+for an older one automatically, which may lack newer security fixes.
 
 Old generations stay bootable until the weekly `nh clean all` removes those
 older than 14 days. It always keeps at least the 5 most recent. An insecure or

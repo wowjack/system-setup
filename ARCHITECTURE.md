@@ -31,9 +31,10 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │       │    ├─ wireguard/            VPN profiles from secrets/wireguard → NetworkManager
  │       │    ├─ tailscale.nix         Tailscale (with Tailscale SSH)
  │       │    ├─ users.nix             user `user`, Home Manager settings
+ │       │    ├─ shell.nix             fish system integration, terminal descriptions
  │       │    └─ home/ ─────────────── Home Manager core for `user` (home-manager.sharedModules)
- │       │         shell.nix (bash, direnv), git.nix, ssh.nix (~/.ssh → secrets),
- │       │         packages.nix (command-line tools)
+ │       │         shell.nix (bash → fish, prompt, direnv), tmux.nix + tmux.conf,
+ │       │         git.nix, ssh.nix (~/.ssh → secrets), packages.nix (command-line tools)
  │       └─ features/ ────────────────── off unless a host sets local.<feature>.enable
  │            ├─ desktop/              local.desktop: GDM + GNOME, PipeWire, Bluetooth
  │            │    ├─ home/            base desktop apps, font, GNOME dconf (gnome.nix),
@@ -42,6 +43,7 @@ flake.nix ── inputs (pinned in flake.lock): nixpkgs + home-manager (NixOS 26
  │            │    ├─ apps.nix         local.desktop.apps.<group>: office, research, communication, media
  │            │    └─ flatpak.nix      local.desktop.flatpak: Flathub apps (services.flatpak.packages)
  │            ├─ gaming/               local.gaming: Steam
+ │            ├─ server/               local.server: always on, recovers from freezes and failed boots
  │            └─ virtualisation/       local.virtualisation: rootless Docker, libvirt, virt-manager
  │     hosts/<host>/default.nix ──────── hostname, stateVersion, `local` feature switches
  │       ├─ disko.nix ───────────────── disk layout: ESP (+ swap) + btrfs subvolumes
@@ -100,7 +102,7 @@ host".
 
 | Host | Release | Features | Notes |
 | --- | --- | --- | --- |
-| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | AMD; never sleeps, so it stays reachable over Tailscale; Zotero from Flathub; its disk layout is the one tested by `checks.disko-layout` |
+| `jack-desktop-1` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, server, virtualisation | AMD; Zotero from Flathub; its disk layout is the one tested by `checks.disko-layout` |
 | `jack-laptop-xps15` | 26.11 | desktop (+ Hyprland, all app groups but research, Flatpak), gaming, virtualisation | Dell XPS 15: Intel + NVIDIA (PRIME offload), fingerprint reader, hibernation to a swap partition; Zotero from Flathub |
 
 ### Core and features (`modules/`)
@@ -252,6 +254,29 @@ system switch (the `home-manager-user.service` unit). Packages go to
 values are loaded with `dconf load`. Removing an entry, or switching a feature
 off, removes the file, package or dconf key on the next switch.
 
+### Shell and tmux (`modules/core/shell.nix`, `modules/core/home/shell.nix`, `tmux.nix`, `tmux.conf`)
+
+bash is the login shell and replaces itself with fish in interactive sessions.
+It doesn't when it was started from fish (so `bash` and `nix develop` give a
+bash) or to run a command (`bash -c`, `ssh <host> <command>`). fish is also
+enabled system-wide, which adds completions for system packages and the
+command-not-found hint.
+
+`tmux.nix` installs tmux's plugins and the session picker. The settings are in
+`tmux.conf`, which the generated configuration loads by path from the checkout
+(`programs.nh.flake`), so an edit needs no rebuild. The continuum plugin saves
+sessions through `status-right`, which `tmux.conf` therefore must not set
+(`checks.shell` enforces it).
+
+### Server role (`modules/features/server/`)
+
+`local.server` keeps a machine running and reachable: it disables sleep and
+Wi-Fi power saving, has the hardware watchdog restart a frozen system, and turns
+on systemd-boot's boot counting, which skips a new generation after 3 failed
+boots. It needs no desktop and runs no services. A service would be added as
+its own switch, `local.server.<service>.enable`, with its data under
+`/srv/<service>`, so it can move to another host by copying that directory.
+
 ### Desktop sessions (`modules/features/desktop/`)
 
 With `local.desktop.hyprland` on, GDM lists two Wayland sessions that share the same apps, dconf database,
@@ -284,7 +309,7 @@ disko CLI does), and two stand-in hosts (`checks/feature-host.nix`): one with
 no optional feature and one with all of them. They validate the dconf
 settings and the Hyprland config and session services of every system that
 has them, with that system's own packages. They also check that every secret
-is encrypted, test the disk layout and the secrets setup in VMs, test the
+is encrypted, run the shell and tmux setup, test the disk layout and the secrets setup in VMs, test the
 Factorio utility script, test the installer (its checks without root, and its
 disk handling in a VM), and lint the repository. See TESTING.md.
 
@@ -359,6 +384,9 @@ configuration uses them; `checks.lint` shellchecks them, and
 - **No global language toolchains.** Each project declares its tools in a
   devShell, and direnv + nix-direnv load it per directory. That keeps toolchain
   versions per project and out of the global environment.
+- **Only tmux.conf is read from the checkout.** It is meant to be adjusted
+  often, so edits apply without a rebuild. The cost: `nh os rollback` doesn't
+  undo them, git does. All other configuration goes through the Nix store.
 - **Store hygiene.** A weekly `nh clean all` removes system and Home Manager
   generations older than 14 days (keeping at least 5), then garbage-collects.
   It also keeps every direnv project's current shell. On top of that: store

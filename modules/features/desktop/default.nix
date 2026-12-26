@@ -5,7 +5,12 @@
 # - ./hyprland: a Hyprland session next to GNOME (`local.desktop.hyprland.enable`)
 # - ./apps.nix: groups of applications (`local.desktop.apps.<group>.enable`)
 # - ./flatpak.nix: Flatpak apps from Flathub (`local.desktop.flatpak.enable`)
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.local.desktop;
 in
@@ -22,6 +27,14 @@ in
     services.displayManager.gdm.enable = true;
     services.desktopManager.gnome.enable = true;
 
+    # Ghostty (./home) replaces GNOME Console, also for terminal programs
+    # started from the app grid.
+    environment.gnome.excludePackages = [ pkgs.gnome-console ];
+    xdg.terminal-exec = {
+      enable = true;
+      settings.default = [ "com.mitchellh.ghostty.desktop" ];
+    };
+
     hardware.bluetooth.enable = true;
 
     services.pulseaudio.enable = false;
@@ -34,10 +47,12 @@ in
       wireplumber.enable = true;
     };
 
-    # VS Code (./home), and its FHS wrapper (vscode.fhs) should it be used instead.
+    # VS Code (./home), its FHS wrapper (vscode.fhs) should it be used instead,
+    # and its Claude Code extension.
     nixpkgs.config.allowUnfreePackages = [
       "code"
       "vscode"
+      "vscode-extension-anthropic-claude-code"
     ];
 
     home-manager.sharedModules = [ ./home ];

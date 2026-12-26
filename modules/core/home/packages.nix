@@ -8,11 +8,13 @@
 {
   home.packages = with pkgs; [
     # Terminal
+    bat
     btop
     curl
+    fd
     ffmpeg
     neovim
-    tmux
+    ripgrep
     tree
     wget
 

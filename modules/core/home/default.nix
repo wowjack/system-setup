@@ -1,11 +1,12 @@
-# Home Manager configuration every host gets for the account `user`: shell, git,
-# SSH keys and command-line tools. Desktop applications and settings come from
+# Home Manager configuration every host gets for the account `user`: shell, tmux,
+# git, SSH keys and command-line tools. Desktop applications and settings come from
 # the features a host enables (modules/features/).
 # Applied together with the system by `nixos-rebuild switch`.
 { osConfig, ... }:
 {
   imports = [
     ./shell.nix
+    ./tmux.nix
     ./git.nix
     ./ssh.nix
     ./packages.nix
