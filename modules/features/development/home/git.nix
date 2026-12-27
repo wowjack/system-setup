@@ -4,7 +4,7 @@
   programs = {
     git.settings.user = {
       name = "Jack Kingham";
-      email = "wowknead@gmail.com";
+      email = "jack.kingham02@gmail.com";
     };
 
     # Syntax-highlighted output for git diff, log and show.
