@@ -33,7 +33,6 @@ in
     package = pkgs.vscode;
     # Extensions installed from within VS Code keep working next to these.
     profiles.default.extensions = with pkgs.vscode-extensions; [
-      anthropic.claude-code
       bbenoist.nix
       mkhl.direnv # each project's devShell in the editor
       svelte.svelte-vscode

@@ -25,7 +25,10 @@
     # Code's Remote-SSH installs here, tools that extensions or uv download, ...
     programs.nix-ld.enable = true;
 
-    nixpkgs.config.allowUnfreePackages = [ "claude-code" ];
+    nixpkgs.config.allowUnfreePackages = [
+      "claude-code"
+      "google-antigravity-cli"
+    ];
 
     home-manager.sharedModules = [ ./home ];
   };

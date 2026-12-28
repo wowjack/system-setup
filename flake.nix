@@ -30,6 +30,11 @@
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Google antigravity
+    google-antigravity = {
+      url = "github:jacopone/antigravity-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -42,6 +47,7 @@
       sops-nix,
       nix-flatpak,
       claude-code,
+      google-antigravity,
     }:
     let
       system = "x86_64-linux";
@@ -67,7 +73,12 @@
             disko.nixosModules.disko
             sops-nix.nixosModules.sops
             nix-flatpak.nixosModules.nix-flatpak
-            { nixpkgs.overlays = [ claude-code.overlays.default ]; }
+            {
+              nixpkgs.overlays = [
+                claude-code.overlays.default
+                google-antigravity.overlays.default
+              ];
+            }
             ./modules
           ]
           ++ hostModules;

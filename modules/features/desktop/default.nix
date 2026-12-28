@@ -47,12 +47,10 @@ in
       wireplumber.enable = true;
     };
 
-    # VS Code (./home), its FHS wrapper (vscode.fhs) should it be used instead,
-    # and its Claude Code extension.
+    # VS Code (./home), its FHS wrapper (vscode.fhs) should it be used instead
     nixpkgs.config.allowUnfreePackages = [
       "code"
       "vscode"
-      "vscode-extension-anthropic-claude-code"
     ];
 
     home-manager.sharedModules = [ ./home ];

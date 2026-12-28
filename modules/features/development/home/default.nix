@@ -24,5 +24,6 @@
     (pkgs.python3.withPackages (ps: [ ps.ipython ]))
 
     pkgs.claude-code
+    pkgs.google-antigravity-cli
   ];
 }
